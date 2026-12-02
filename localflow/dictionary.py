@@ -1,8 +1,12 @@
 """The Dictionary: words the speech model gets wrong for you, each with what you meant,
 swapped into every Dictation. It learns from your Fixes. Pure: no UI, keyboard or audio.
 
-A rare mishearing ("Sio bhan" -> "Siobhan") is swapped everywhere. A Fix to a name or
-brand ("cloud" -> "Claude") is learned at once too. When the misheard word is a very
+A Fix you make while dictating is only added once you make the same Fix a second time
+(AUTO_LEARN), so one wrong edit never lands in the Dictionary. Fixes made on purpose, in
+History or by hand, count at once.
+
+A rare mishearing ("Sio bhan" -> "Siobhan") is then swapped everywhere. A Fix to a name or
+brand ("cloud" -> "Claude") too. When the misheard word is a very
 common one ("New" -> "Nuvo"), swapping it everywhere would break normal sentences, so it
 is only swapped next to the words it was learned with ("Nuvo Health"), until you make
 the same Fix again. A Rewording between two everyday words ("patch" -> "batch") waits
@@ -25,7 +29,8 @@ log = logging.getLogger("localflow")
 COMMON = 3.0     # word frequency (zipf) from which a word counts as everyday
 VERY_COMMON = 5.0  # swapping this word everywhere would break normal sentences ("new", "man")
 STOPWORD = 5.5   # too frequent ("the", "in") to tell contexts apart
-RULES = 2        # version of the learning rules; older entries are re-checked once
+AUTO_LEARN = 2   # identical automatic Fixes before one is added (a one-off may be a typo or a change of mind)
+RULES = 3        # version of the learning rules; older entries are re-checked once
 
 
 def is_common(phrase):
@@ -125,6 +130,9 @@ class Dictionary:
                         # never seen on a card: don't start swapping an everyday word everywhere
                         mode = "context" if e.get("context") else "off"
                     e["mode"] = mode if mode != "waiting" else "off"
+                if e.get("source") == "learned" and e.get("count", 1) < AUTO_LEARN \
+                        and e["mode"] in ("always", "context"):
+                    e["mode"] = "waiting"   # saved from a single automatic Fix
                 e["rules"] = RULES
                 changed = True
         if changed:
@@ -144,7 +152,7 @@ class Dictionary:
         if not is_common(heard):
             return "always"
         if is_name(wanted) or count >= 2 or not is_common(wanted):
-            if zipf(heard) < VERY_COMMON or count >= 2:
+            if zipf(heard) < VERY_COMMON or count >= AUTO_LEARN + 1:
                 return "always"
             return "context" if context else "off"
         return "waiting"   # a Rewording, seen once
@@ -182,6 +190,8 @@ class Dictionary:
             if e.get("mode") != "always":
                 count = e["count"] + (1 if source == "manual" else 0)  # a Fix in History is deliberate
                 e["mode"] = self._mode(heard, wanted, e["context"], count)
+                if source == "learned" and e["count"] < AUTO_LEARN:
+                    e["mode"] = "waiting"
             self.save()
             if e["mode"] == "waiting":
                 return Waiting(heard, wanted)

@@ -3118,7 +3118,7 @@ class Panel(Popup):
     def _page_dictionary(self, p):
         d = self.app.dictionary
         b = group(p, "Add a word", "When a word keeps coming out wrong, add what it's heard as and what it "
-                                   "should be. Words you fix after dictating are added automatically.")
+                                   "should be. Words you fix after dictating are added once you make the same fix twice.")
         r = tk.Frame(b, bg=b.cget("bg"))
         r.pack(fill="x", padx=px(SPACE[4]), pady=px(SPACE[3]))
         r.columnconfigure(0, weight=1)

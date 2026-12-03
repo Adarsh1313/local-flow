@@ -123,14 +123,47 @@ The same data and manifests work for Whisper. Train `small.en` with Hugging Face
 faster-whisper. Do this only after Parakeet works, because Whisper is not the default
 engine.
 
-## Decisions for the owner
+## Decisions (agreed with the owner, 2026-12-03)
 
-1. **Privacy.** Allow uploading your own recordings to your Google Drive and Colab
-   for training only? The alternative is renting a GPU and deleting it afterwards,
-   which has the same problem. No local option exists with this hardware.
-2. **Verification effort.** Are you willing to review about 2–3 h of clips in a
-   review queue? Without verified labels the gains will be small.
-3. **Scope.** Parakeet only first (recommended), Whisper later.
+These replace the open questions that were here. Background and sources:
+[asr-fine-tuning-best-practices.md](asr-fine-tuning-best-practices.md).
+
+1. **Privacy.** The owner's own recordings may go to their own Google Drive and Colab,
+   for training only. The app stays offline.
+2. **Labels.** An in-app Review queue: play the clip, show the raw Parakeet text,
+   accept or edit. Clips with a Fix, Dictionary words or low confidence come first.
+   The first training run happens after **1 h** of verified audio; verifying continues.
+3. **Label style.** Clean (no fillers or repeated words), in Parakeet's own output
+   style (capitals, punctuation, its number style). No bullets, `$` or Dictionary swaps.
+4. **Split by day.** About 40 min train, 5 min validation, and a frozen 15 min test set
+   that is never trained on. Plus 200 LibriSpeech test-clean clips to catch
+   forgetting. Bootstrap confidence intervals resample whole sessions.
+5. **Full fine-tune**, not adapters. Same tokenizer, LR 1e-5 to 3e-5 with cosine and
+   warm-up, best epoch by validation WER, 10–20% LibriSpeech-PC replay. Adapters only
+   as a later fallback if forgetting shows.
+6. **Colab.** A notebook in the repo (no data, NeMo 2.7.x pinned). Drive folder
+   `LocalFlow-training/{data,runs,models}`. Data zip and manifest hash built locally.
+   Checkpoints to Drive every epoch, resume if cut off, TensorBoard only. L4 by default
+   (bf16), at most 10 compute units a run; a one-time fp16 smoke test on a free T4 as
+   the fallback. First step: confirm the Google AI Pro units in Colab → Resources.
+7. **Ship gates**, measured on the int8 model. All must pass:
+   1. Own test-set WER improves by at least 10% relative, and the bootstrap interval
+      excludes zero.
+   2. Recall of Dictionary and Starter words is at least the stock model's.
+   3. LibriSpeech WER rises by at most 0.5 points (absolute).
+   4. Time per clip on the Ryzen is at most 110% of stock, and int8 WER is at most
+      0.3 points above fp32.
+8. **Shipping.** Colab writes `models/myvoice-YYYY-MM-DD/` (onnx-asr int8 layout,
+   `report.json`, model card) to Drive. A local import command copies it into
+   `localflow/models/` (gitignored), checks the files and hash, runs the speed gate
+   on the Ryzen and refuses any failed gate. Settings gets "Speech model: Stock / My
+   voice (date)", listing only models that passed. The owner switches by hand; the app
+   falls back to Stock with a one-time notice if a model fails to load. Keep Stock and
+   the last two custom models.
+9. **Retraining.** When there is at least 1 h of new verified audio, or Fixes per 100
+   words gets worse; at most monthly. Always from stock Parakeet on all verified data.
+   The test set and LibriSpeech set stay frozen (the test set is grown once,
+   deliberately, later). Parakeet first; Whisper `small.en` later.
 
 ## Sources
 

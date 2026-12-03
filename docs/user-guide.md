@@ -44,7 +44,7 @@ laptops: the keyboard handles it in hardware and Windows never sees it.
 
   "First… second…" and "number one… number two…" work too, and so does speech with
   no punctuation ("one buy milk two call the bank"). "Bullet point… next point…"
-  makes `-` bullets. A list needs at least two items in order. Numbers that count
+  (or "bullet pointer") makes `-` bullets. A list needs at least two items in order. Numbers that count
   something stay in a sentence: "I have one question and two concerns". Once a list
   is open, saying "then" after a pause adds the next point.
 - **Numbers** are written as digits, the way people type them:
@@ -53,6 +53,7 @@ laptops: the keyboard handles it in hardware and Windows never sees it.
   - "fifty percent" → 50%
   - "at three thirty" → 3:30
   - "twenty five people" → 25 people
+  - "two to three days" → 2-3 days ("from two to three" keeps its "to")
 
   One to nine stay words in a sentence ("one question"). To turn this off, go to
   Settings → General → Numbers.
@@ -172,13 +173,14 @@ When the model keeps mishearing a word, the dictionary swaps in the right one.
 
 Rules that keep it from breaking normal sentences:
 
-- Rare words and names are learned at once and swapped everywhere. That includes a
-  name that replaces an everyday word ("cloud" → "Claude").
-- A swap over a very common word ("New" → "Nuvo") only applies next to the words it
-  was learned with ("Nuvo Health"), so "a new idea" stays untouched. Make the same Fix
-  again and it applies everywhere.
-- A Rewording between two everyday words ("patch" → "batch") is learned the second
-  time you make the same Fix, because the first time could be a change of mind.
+- A Fix LocalFlow notices in another app is learned the second time you make the same
+  Fix, so one-off edits and changes of mind never join the Dictionary. A Fix in
+  History counts twice, so it is learned at once.
+- Learned words are swapped everywhere, except a very common word ("New" → "Nuvo"):
+  it needs a third Fix and then only applies next to the words it was learned with
+  ("Nuvo Health"), so "a new idea" stays untouched.
+- Tiny words ("to", "it", "and") and numbers are never learned. Numbers are written by
+  the number rules instead.
 - **Not applied** on the Dictionary tab lists Fixes that are saved but not swapped,
   either waiting for a second Fix or switched off. Each one has a switch.
 

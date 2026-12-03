@@ -9,6 +9,7 @@ localflow/config.json
 localflow/history.jsonl
 localflow/history_old.txt
 localflow/dictionary.json
+localflow/dictionary.*.json
 localflow/notes.txt
 localflow/localflow.log
 localflow/commands.jsonl

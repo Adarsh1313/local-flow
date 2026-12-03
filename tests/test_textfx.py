@@ -33,6 +33,8 @@ def test_then_on_its_own_stays_prose():
 
 def test_bullet_points():
     assert postprocess("Bullet point apples. Bullet point pears.", PLAIN) == "- Apples\n- Pears"
+    assert postprocess("Improve the bullet pointer accuracy, bullet pointer number words", PLAIN) == \
+        "Improve the:\n- Accuracy\n- Number words"
 
 
 def test_lists_switched_off():
@@ -87,6 +89,18 @@ def test_big_round_numbers_read_naturally():
 
 def test_small_numbers_stay_words_in_prose():
     for text in ("I have one question and two concerns.", "We need three apples."):
+        assert postprocess(text) == text
+
+
+def test_ranges_get_a_hyphen():
+    assert postprocess("It takes two to three days.") == "It takes 2-3 days."
+    assert postprocess("Twenty to thirty percent of users.") == "20-30% of users."
+    assert postprocess("Pay five to ten dollars.") == "Pay $5-10."
+
+
+def test_to_between_numbers_that_isnt_a_range_stays():
+    for text in ("It went from two to three.", "Meet at five to six.", "Go back to one to one.",
+                 "I want two to go."):
         assert postprocess(text) == text
 
 

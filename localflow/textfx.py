@@ -84,7 +84,7 @@ def remove_fillers(text):
 # A run of at least two consecutive markers is needed (1 then 2). Numbers work
 # without punctuation too ("one buy milk two call the bank"), unless they count
 # something: "I have one question and two concerns" stays a sentence.
-# "Bullet point" / "next point" make "-" bullets. Once a list is open, "then" said
+# "Bullet point" / "bullet pointer" / "next point" make "-" bullets. Once a list is open, "then" said
 # after a pause adds a point.
 #
 # Spoken sequences work too: "First, open the app. Then sign in. Finally, check
@@ -109,7 +109,8 @@ LIST_MARKER = re.compile(
     r")"
     rf"|\b(?:number|point|step|item|option|reason|phase|stage|priority)\s+"
     rf"(?P<pword>{_ALT(NUM_WORDS)}|\d{{1,2}})\b[,.:]?\s*"
-    r"|\b(?P<bullet>bullet point|bullet|next point|next bullet|new point|another point)\b[,.:]?\s*"
+    r"|\b(?P<bullet>bullet\s+pointers?|bullet\s+point|bullet|next\s+pointer|next\s+point|next\s+bullet"
+    r"|new\s+pointer|new\s+point|another\s+pointer|another\s+point)\b[,.:]?\s*"
     # "1. alpha 2. beta": the recogniser often leaves out the full stop before a digit
     r"|(?<=\s)(?P<idigit>\d{1,2})[.)]\s+(?=[^\W\d_])"
     # "one buy milk two call the bank": no punctuation at all (checked by _counts_a_noun)
@@ -209,7 +210,7 @@ def format_lists(text, pauses=()):
 # Spoken numbers are written the way people type them: "twenty twenty six" -> 2026,
 # "the twenty dollar plan" -> "the $20 plan", "fifty percent" -> 50%, "at three thirty"
 # -> 3:30, "twenty five" -> 25. One to nine stay words in prose ("one question"),
-# except in amounts and times.
+# except in amounts, times and ranges ("two to three days" -> "2-3 days").
 
 SMALL = r"one|two|three|four|five|six|seven|eight|nine"
 # "five dollars": small numbers in amounts become digits too
@@ -219,11 +220,21 @@ _SMALL_TIME = re.compile(rf"\b(at|by|around|until|till|from|before|after)\s+({SM
                          r"(?:twenty|thirty|forty|fifty|fifteen|ten|oh)\b))", re.I)
 _YEAR = re.compile(r"\b(19|20)\s(\d{2})\b")
 _TIME = re.compile(r"\b(at|by|around|until|till|from|before|after)\s(\d{1,2})\s(?:oh\s)?([0-5]\d)\b", re.I)
-_DOLLARS = re.compile(r"\b(\d[\d,.]*)\s(?:dollars?|bucks)\b", re.I)
-_RUPEES = re.compile(r"\b(\d[\d,.]*)\s(?:rupees?)\b", re.I)
-_PERCENT = re.compile(r"\b(\d[\d.]*)\s(?:percent|per\scent)\b", re.I)
+_DOLLARS = re.compile(r"\b(\d[\d,.]*(?:-\d[\d,.]*)?)\s(?:dollars?|bucks)\b", re.I)
+_RUPEES = re.compile(r"\b(\d[\d,.]*(?:-\d[\d,.]*)?)\s(?:rupees?)\b", re.I)
+_PERCENT = re.compile(r"\b(\d[\d.]*(?:-\d[\d.]*)?)\s(?:percent|per\scent)\b", re.I)
 _BIG = re.compile(r"\b(\d+(?:\.\d+)?)(?:\s(1000000000|1000000)|(000000000|000000))\b")
 _THOUSANDS = re.compile(r"\b\d{5,}\b")
+# "two to three days" -> "2-3 days". "From two to three" and "at five to six" keep their "to".
+_RANGE_NUM = rf"(?:{SMALL}|ten|\d+(?:\.\d+)?)"
+_RANGE = re.compile(rf"(?<!\bfrom\s)(?<!\bat\s)(?<!\bby\s)(?<![\w.:$-])({_RANGE_NUM})\s+to\s+"
+                    rf"({_RANGE_NUM})(?![\w.:-])", re.I)
+
+
+def _range(m):
+    from text_to_num import text2num
+    a, b = (x if x[0].isdigit() else str(text2num(x.lower(), "en")) for x in m.groups())
+    return f"{a}-{b}" if float(a) < float(b) else m.group(0)
 
 
 def _digit_word(m):
@@ -236,6 +247,7 @@ def numbers_to_digits(text):
     text = _SMALL_UNIT.sub(_digit_word, text)
     text = _SMALL_TIME.sub(lambda m: f"{m.group(1)} {_digit_word(re.match(r'(\w+)', m.group(2)))}", text)
     text = alpha2digit(text, "en", threshold=10)
+    text = _RANGE.sub(_range, text)
     text = _YEAR.sub(r"\1\2", text)
     text = _TIME.sub(r"\1 \2:\3", text)
     text = _DOLLARS.sub(r"$\1", text)

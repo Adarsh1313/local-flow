@@ -35,6 +35,7 @@ OLD_HISTORY_PATH = APP_DIR / "history.txt"
 NOTES_PATH = APP_DIR / "notes.txt"
 DICT_PATH = APP_DIR / "dictionary.json"
 TRAIN_DIR = APP_DIR / "training"
+MODELS_DIR = APP_DIR / "models"               # imported My voice speech models (never committed)
 STOCK_MODEL = "parakeet-tdt-0.6b-v2-int8"      # recorded with each training clip
 SESSION_ID = uuid.uuid4().hex[:8]              # one per app run, so a sitting's clips stay together
 LAST_AUDIO_PATH = APP_DIR / "last_recording.wav"
@@ -4595,7 +4596,38 @@ def prep_data():
     print(f"Copy this to Drive (LocalFlow-training/data): {out['zip']}")
 
 
+def import_model(folder):
+    """`localflow.py --import-model <folder>`: bring a trained My voice model from Drive into
+    models/, measure its speed here against Stock, and keep it only if every gate passes."""
+    import modelstore
+    import onnx_asr
+    cfg = load_config()
+    clips_ = clips.Clips(TRAIN_DIR)
+    audios = [normalize(clips_.read(n)) for n in sorted(clips_.entries())
+              if 5 <= clips_.seconds(n) <= 20][:12]
+    if len(audios) < 6:
+        sys.exit("Not enough saved clips (5-20 s) to time the model. Turn on training recordings first.")
+
+    def measure(path):
+        stock = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v2", quantization="int8",
+                                    providers=["CPUExecutionProvider"])
+        new = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v2", str(path), quantization="int8",
+                                  providers=["CPUExecutionProvider"])
+        return modelstore.measure_speed(stock, new, audios)
+
+    try:
+        report = modelstore.import_model(folder, MODELS_DIR, measure, active=cfg.get("speech_model"))
+    except modelstore.Refused as e:
+        sys.exit(f"Refused: {e}")
+    for name, gate in report["gates"].items():
+        print(f"{name:12} {gate['status']:8} {gate['detail']}")
+    print("Imported. Choose it in Settings > Speech model.")
+
+
 if __name__ == "__main__":
+    if "--import-model" in sys.argv:
+        import_model(sys.argv[sys.argv.index("--import-model") + 1])
+        sys.exit(0)
     if "--prep-data" in sys.argv:
         prep_data()
         sys.exit(0)

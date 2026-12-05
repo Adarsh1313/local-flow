@@ -144,8 +144,7 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
 - **Gates** (Decision 7), all on the int8 model: own test WER >= 10% relative better with a
   bootstrap interval excluding zero; Dictionary+Starter recall >= stock; LibriSpeech WER
   up <= 0.5 absolute; time per clip <= 110% of stock and int8 WER <= fp32 + 0.3.
-- **Model store**: `localflow/models/` (add to .gitignore). `models/index.json` lists
-  imported models with gate results. `config.json` gets `speech_model` ("stock" or a
+- **Model store**: `localflow/models/` (add to .gitignore). Each folder's `report.json` holds its gate results (no separate index). `config.json` gets `speech_model` ("stock" or a
   folder name). Retention: Stock + last two custom.
 - **Fallback**: `Engine` tries the chosen custom model; on any exception it loads stock,
   logs it, and the UI shows a one-time notice.
@@ -188,6 +187,7 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
       written, parses, **not yet run**: the first Colab run is its test)
 - [x] 5. Evaluation and ship-gate report (`evalreport.py`, tested; shipped inside the data
       zip as `tools/`, speed gate filled in by the import command)
-- [ ] 6. Local model import command plus the speed gate
+- [x] 6. Local model import command plus the speed gate (`modelstore.py`, tested;
+      `localflow.py --import-model <folder>`)
 - [ ] 7. Settings "Speech model: Stock / My voice (date)" with fallback to Stock
 - [ ] 8. Monitoring: Fixes per 100 words per model version

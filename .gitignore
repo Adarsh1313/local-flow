@@ -16,6 +16,7 @@ localflow/commands.jsonl
 localflow/localflow.pid
 localflow/last_recording.wav
 localflow/training/
+localflow/models/
 localflow/*.tmp
 localflow/@AutomationLog.txt
 .panel-tests/

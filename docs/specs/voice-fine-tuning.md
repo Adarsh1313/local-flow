@@ -178,8 +178,8 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
 
 ## Progress
 
-- [ ] 1. Capture: `clips.py` saves raw text, engine, model version, session id; old
-      clips get raw text by local re-transcription
+- [x] 1. Capture: `clips.py` saves raw text, engine, model version, session id; old
+      clips get raw text by local re-transcription (`localflow.py --backfill-raw`, run by the owner)
 - [ ] 2. Review queue UI (needs `/design-grill` first)
 - [ ] 3. Local data prep: normalise, segment, split by day, NeMo manifests, data hash, zip
 - [ ] 4. Colab notebook in the repo, no data in it

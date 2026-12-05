@@ -79,3 +79,23 @@ _Avoid_: False fix
 **Spoken list**:
 Items you say in sequence ("one… two…", "first… then…") that become a numbered or bulleted list.
 _Avoid_: Smart list, auto-list
+
+### Voice fine-tuning
+
+**Raw text**:
+What the speech model returned for a clip, before cleanup, the Dictionary and text formatting.
+_Avoid_: Original, unprocessed
+
+**Label**:
+The checked, clean text a clip is trained on. A clip is verified once you accept or edit its label in the Review queue.
+_Avoid_: Ground truth, annotation
+
+**Review queue**:
+The in-app list of training clips waiting for a label check.
+
+**Model version**:
+The name of the speech model that heard a clip: the stock one, or a custom "My voice" model with its date.
+_Avoid_: Checkpoint
+
+**Ship gate**:
+A pass/fail rule a new My voice model must meet before it can be switched on.

@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import wave
 import winreg
 import winsound
@@ -34,6 +35,8 @@ OLD_HISTORY_PATH = APP_DIR / "history.txt"
 NOTES_PATH = APP_DIR / "notes.txt"
 DICT_PATH = APP_DIR / "dictionary.json"
 TRAIN_DIR = APP_DIR / "training"
+STOCK_MODEL = "parakeet-tdt-0.6b-v2-int8"      # recorded with each training clip
+SESSION_ID = uuid.uuid4().hex[:8]              # one per app run, so a sitting's clips stay together
 LAST_AUDIO_PATH = APP_DIR / "last_recording.wav"
 LOG_PATH = APP_DIR / "localflow.log"
 COMMAND_LOG_PATH = APP_DIR / "commands.jsonl"
@@ -481,8 +484,10 @@ class Engine:
                 "nemo-parakeet-tdt-0.6b-v2", quantization="int8",
                 providers=["CPUExecutionProvider"])
             self.name = "Parakeet (CPU)"
+            self.version = STOCK_MODEL
         else:
             self.model, self.name = self._load_whisper()
+            self.version = "whisper-" + cfg["whisper_model"]
         self.transcribe(np.zeros(SR, dtype=np.float32) + 1e-4)  # warm up
 
     def _load_whisper(self):
@@ -4315,6 +4320,7 @@ class App:
                                and winactions.focus_is_text_field() is False)
             t = time.time()
             text = session.finish()
+            raw_text = text     # what the speech model heard, before cleanup and the Dictionary
             asr_time = time.time() - t
             if answer_turn:
                 reply = commands.answer(text)
@@ -4344,7 +4350,9 @@ class App:
             add_history(text, session.duration)
             sample = None
             if self.cfg["save_training_data"]:
-                sample = self.clips.save(session.audio, text)
+                sample = self.clips.save(session.audio, text, raw=raw_text,
+                                         engine=self.engine.name, model=self.engine.version,
+                                         session=SESSION_ID)
             self.watcher.watch(text, sample)
             self.post("overlay", "idle")
             self.post("call", lambda: self.panel.visible and self.panel.refresh())
@@ -4554,7 +4562,23 @@ def release_single_instance():
         pass
 
 
+def backfill_raw():
+    """`localflow.py --backfill-raw`: give old training clips their raw speech-model text by
+    transcribing them again on this PC (they were saved with only the final text)."""
+    cfg = load_config()
+    cfg["engine"] = "parakeet"
+    engine = Engine(cfg)
+    print(f"Transcribing clips without raw text with {engine.name} ...")
+    n = clips.Clips(TRAIN_DIR).backfill(
+        lambda a: engine.transcribe(normalize(a)), engine.name, engine.version, SESSION_ID,
+        progress=lambda i, total: print(f"\r{i}/{total}", end="", flush=True))
+    print(f"\nDone: {n} clips filled.")
+
+
 if __name__ == "__main__":
+    if "--backfill-raw" in sys.argv:
+        backfill_raw()
+        sys.exit(0)
     if not acquire_single_instance():
         ctypes.windll.user32.MessageBoxW(None, "LocalFlow is already running (see the tray icon).",
                                          "LocalFlow", 0x40)

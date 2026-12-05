@@ -169,9 +169,24 @@ def _write_wav(path, audio):
         w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
 
 
-def build(clips, verdicts, out_root, transcribe, test_file):
+def data_hash(folder):
+    """The hash build() recorded, recomputed from the files in folder (a built or unzipped
+    data folder). The notebook checks it so a run always trains on the data it names."""
+    from pathlib import Path
+    folder, digest = Path(folder), hashlib.sha256()
+    for part in ("train", "validation", "test"):
+        for line in (folder / f"{part}.json").read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            name = Path(row["audio_filepath"]).stem
+            sha = hashlib.sha256((folder / row["audio_filepath"]).read_bytes()).hexdigest()
+            digest.update(f"{part}|{name}|{sha}|{row['duration']}|{row['text']}\n".encode())
+    return digest.hexdigest()
+
+
+def build(clips, verdicts, out_root, transcribe, test_file, terms=()):
     """Write the training data for every checked clip into out_root/<hash>/ and return a
-    summary. The first time the test set is big enough it is frozen in test_file."""
+    summary. terms are your Dictionary and Starter words, kept in terms.json so the report
+    can check them. The first time the test set is big enough it is frozen in test_file."""
     from pathlib import Path
     out_root, test_file = Path(out_root), Path(test_file)
     frozen = json.loads(test_file.read_text(encoding="utf-8")) if test_file.exists() else None
@@ -212,6 +227,7 @@ def build(clips, verdicts, out_root, transcribe, test_file):
             digest.update(f"{part}|{n}|{sha}|{s['seconds']}|{s['text']}\n".encode())
         (work / f"{part}.json").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         lines.append((part, rows))
+    (work / "terms.json").write_text(json.dumps(sorted(set(terms))), encoding="utf-8")
     h = digest.hexdigest()
     if frozen is None and split["test_complete"]:
         test_file.parent.mkdir(parents=True, exist_ok=True)
@@ -232,4 +248,6 @@ def build(clips, verdicts, out_root, transcribe, test_file):
         for f in sorted(final.rglob("*")):
             if f.is_file() and f != zip_path:
                 z.write(f, f.relative_to(final).as_posix())
+        for tool in ("dataprep.py", "evalreport.py"):      # the notebook imports these from the zip
+            z.write(Path(__file__).with_name(tool), "tools/" + tool)
     return {**info, "dir": final, "zip": zip_path, "files": [s["name"] + ".wav" for s in segs]}

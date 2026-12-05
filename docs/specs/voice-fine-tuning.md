@@ -185,7 +185,8 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
       stored by onnx-asr, so "Fixed first, then Dictionary words" is the priority.
 - [x] 3. Local data prep (`dataprep.py`, tested; run by the owner after Review): normalise, segment, split by day, NeMo manifests, data hash, zip
 - [ ] 4. Colab notebook in the repo, no data in it
-- [ ] 5. Evaluation and ship-gate report
+- [x] 5. Evaluation and ship-gate report (`evalreport.py`, tested; shipped inside the data
+      zip as `tools/`, speed gate filled in by the import command)
 - [ ] 6. Local model import command plus the speed gate
 - [ ] 7. Settings "Speech model: Stock / My voice (date)" with fallback to Stock
 - [ ] 8. Monitoring: Fixes per 100 words per model version

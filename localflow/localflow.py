@@ -4586,7 +4586,8 @@ def prep_data():
     verdicts = review.Reviews(TRAIN_DIR).verdicts()
     out = dataprep.build(clips.Clips(TRAIN_DIR), verdicts, TRAIN_DIR / "prep",
                          lambda a: engine.transcribe(normalize(a)),
-                         TRAIN_DIR / "prep" / "test_days.json")
+                         TRAIN_DIR / "prep" / "test_days.json",
+                         terms=dictionary.Dictionary(DICT_PATH).words() + starter.StarterWords().words())
     print(f"Data {out['hash'][:12]}: {out['parts']}")
     print(f"Dropped pieces: {out['dropped_pieces']}, skipped clips: {out['skipped_clips']}")
     if not out["test_complete"]:

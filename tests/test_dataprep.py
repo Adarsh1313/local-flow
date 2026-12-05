@@ -128,7 +128,7 @@ def make_clips(tmp_path, days=10, per_day=12, secs=10, label="Hello there friend
 
 def test_build_writes_manifests_zip_and_a_stable_hash(tmp_path):
     clips, reviews = make_clips(tmp_path)
-    kw = dict(transcribe=lambda a: "hello there friend", test_file=tmp_path / "test_days.json")
+    kw = dict(transcribe=lambda a: "hello there friend", test_file=tmp_path / "test_days.json", terms=["Claude"])
     a = dataprep.build(clips, reviews.verdicts(), tmp_path / "prep", **kw)
     b = dataprep.build(clips, reviews.verdicts(), tmp_path / "prep2", **kw)
     assert a["hash"] == b["hash"]
@@ -140,6 +140,8 @@ def test_build_writes_manifests_zip_and_a_stable_hash(tmp_path):
         assert all(l["duration"] <= 16 for l in lines)
     names = zipfile.ZipFile(a["zip"]).namelist()
     assert "train.json" in names and "data.json" in names and any(n.startswith("audio/") for n in names)
+    assert "tools/evalreport.py" in names and "terms.json" in names
+    assert dataprep.data_hash(out) == a["hash"]                  # the notebook's check
     assert json.loads((tmp_path / "test_days.json").read_text())["days"]
 
 

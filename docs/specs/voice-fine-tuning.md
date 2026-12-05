@@ -192,9 +192,11 @@ for the first two; they load the speech model):
 
 - [x] 1. Capture: `clips.py` saves raw text, engine, model version, session id; old
       clips get raw text by local re-transcription (`localflow.py --backfill-raw`, run by the owner)
-- [ ] 2. Review queue UI (needs `/design-grill` first). Done: queue order, verdict log,
-      verified hours (`review.py`, tested). Waiting: the screen. Low confidence is not
+- [x] 2. Review page (Settings > Review): progress card, older-clips Prepare, one clip at a
+      time with Accept / Skip / Reject and keys, Training data, Models import (`ReviewPage` in
+      `localflow.py`; wording and state in `speechui.py`, tested). Low confidence is not
       stored by onnx-asr, so "Fixed first, then Dictionary words" is the priority.
+      Waiting on the owner: the real 1 h of checking.
 - [x] 3. Local data prep (`dataprep.py`, tested; run by the owner after Review): normalise, segment, split by day, NeMo manifests, data hash, zip
 - [x] 4. Colab notebook in the repo, no data in it (`notebooks/voice_finetune.ipynb`;
       written, parses, **not yet run**: the first Colab run is its test)

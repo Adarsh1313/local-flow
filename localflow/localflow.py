@@ -74,6 +74,8 @@ import commands
 import dictionary
 import modelstore
 import monitor
+import review
+import speechui
 import starter
 import textfx
 import wake
@@ -965,7 +967,7 @@ F = {}           # fonts, filled by init_fonts()
 S = 1.0          # display scale (125% -> 1.25)
 
 GLYPH = {"notes": "", "settings": "", "mic": "", "paste": "",
-         "dictionary": "", "history": "", "check": "", "close": "",
+         "dictionary": "", "history": "", "check": "", "play": "", "cancel": "", "close": "",
          "pin": "", "pinned": "", "delete": "", "prev": "", "next": "",
          "chev": "", "edit": "", "commands": "", "folder": "", "web": ""}
 
@@ -1799,10 +1801,10 @@ class RoundedText(Card):
     """Multi-line text. In the scratchpad the text area is the card itself (no border
     until it has focus)."""
 
-    def __init__(self, parent, height=None, stretch=False, fill=None, quiet=False):
+    def __init__(self, parent, height=None, stretch=False, fill=None, quiet=False, radius="card"):
         fill = fill or T["control"]
         rest = fill if quiet else T["border"]
-        super().__init__(parent, fill=fill, radius=RADIUS["card"], outline=rest, stretch=stretch, edge=quiet)
+        super().__init__(parent, fill=fill, radius=RADIUS[radius], outline=rest, stretch=stretch, edge=quiet)
         self.text = tk.Text(self.body, bg=fill, fg=T["text"], insertbackground=T["text"], relief="flat",
                             bd=0, font=F["body"], wrap="word", undo=True, padx=px(10), pady=px(8),
                             spacing1=px(2), spacing2=px(2), spacing3=px(2), highlightthickness=0,
@@ -2739,6 +2741,7 @@ class NavList(tk.Canvas):
         super().__init__(parent, height=len(pages) * (self.ih + self.gap), bg=parent.cget("bg"),
                          highlightthickness=0, bd=0, takefocus=1, cursor="hand2")
         self.hot = self.focus_i = None
+        self.counts = {}     # a muted number right of a page's name (waiting Review clips)
         redraw = Redraw(self, self.draw)
         self.cap = Tween(self, redraw, float(pages.index(current)))
         self.hover = [Tween(self, redraw) for _ in pages]
@@ -2774,6 +2777,11 @@ class NavList(tk.Canvas):
         self.focus_i = max(0, min(len(self.pages) - 1, (self.focus_i or 0) + step))
         self.draw()
 
+    def set_counts(self, counts):
+        if counts != self.counts:
+            self.counts = counts
+            self.draw()
+
     def select(self, name):
         self.current = name
         self.cap.to(float(self.pages.index(name)))
@@ -2795,6 +2803,9 @@ class NavList(tk.Canvas):
             cy = i * step + ih / 2
             self.create_text(px(14), cy, text=self.icons[name], font=F["icon"], fill=color, anchor="w")
             self.create_text(px(44), cy, text=name, font=F["body"], fill=color, anchor="w")
+            if self.counts.get(name):
+                self.create_text(w - px(14), cy, text=f"{self.counts[name]:,}", font=F["caption"],
+                                 fill=T["muted"], anchor="e")
 
 
 class StatsCorner(tk.Canvas):
@@ -2842,10 +2853,10 @@ class Panel(Popup):
     """Two pages in one window: the scratchpad, and settings with a sidebar
     (General, Microphone, Dictionary, History, Commands)."""
 
-    PAGES = ("General", "Microphone", "Dictionary", "History", "Commands")
+    PAGES = ("General", "Microphone", "Dictionary", "History", "Commands", "Review")
     ICONS = {"General": GLYPH["settings"], "Microphone": GLYPH["mic"],
              "Dictionary": GLYPH["dictionary"], "History": GLYPH["history"],
-             "Commands": GLYPH["commands"]}
+             "Commands": GLYPH["commands"], "Review": GLYPH["check"]}
     NOTES_SIZE, SETTINGS_SIZE = (440, 560), (720, 600)
 
     def __init__(self, app):
@@ -2889,6 +2900,8 @@ class Panel(Popup):
         self.take_focus(self.notes.text if self.page == "notes" else None)
 
     def hide(self):
+        if self.visible:
+            ReviewPage._stop_audio()
         if self.visible and self._save_job:
             self.win.after_cancel(self._save_job)
             self.save_notes()
@@ -2905,9 +2918,18 @@ class Panel(Popup):
         if self.page == "notes":
             return
         self.stats.set(*stats(read_history()))
+        self.app.review.sync()
+        self.update_review_count()
         for name in [n for n in self._pages if n != self.tab]:  # rebuilt when next visited
             self._pages.pop(name).destroy()
+        page = self._pages.get("Review")
+        if self.tab == "Review" and page is not None and page.winfo_exists():
+            page.review.sync()     # the clip being checked stays as it is
+            return
         self.open_tab(self.tab, keep_scroll=True)
+
+    def update_review_count(self):
+        self.nav.set_counts({"Review": self.app.review.waiting})
 
     # -- scratchpad
     def _build_notes(self, f):
@@ -3108,6 +3130,11 @@ class Panel(Popup):
         foot.pack(fill="x", pady=(px(SPACE[3]), 0))
         Button(foot, "Open config.json", lambda: os.startfile(CONFIG_PATH), kind="subtle",
                font=F["caption"]).pack(side="left")
+
+    # -- Review
+    def _page_review(self, p):
+        p.review = ReviewPage(p, self)
+        p.review.pack(fill="x")
 
     # -- Microphone
     def _page_microphone(self, p):
@@ -3593,6 +3620,399 @@ class Panel(Popup):
 
 # ------------------------------------------------------------------------ app
 
+class BigStat(tk.Canvas):
+    """The Progress card: a big number, what it counts, and a thin bar (stat-corner style)."""
+
+    def __init__(self, parent):
+        self.nh = tkfont.Font(font=F["stat"]).metrics("linespace")
+        self.sh = tkfont.Font(font=F["caption"]).metrics("linespace")
+        self.bar_h = px(4)
+        super().__init__(parent, height=self.nh + self.sh + self.bar_h + px(SPACE[3] * 2 + SPACE[2]),
+                         bg=parent.cget("bg"), highlightthickness=0, bd=0)
+        self.big, self.caption = "", ""
+        redraw = Redraw(self, self.draw)
+        self.fill = Tween(self, redraw, 0.0)
+        self.bind("<Configure>", redraw)
+
+    def set(self, big, caption, fraction, ready=False):
+        self.big, self.caption, self.ready = big, caption, ready
+        self.fill.to(fraction, MOTION["move"])
+        self.draw()
+
+    def draw(self):
+        clear(self)
+        w, x = self.winfo_width(), px(SPACE[4])
+        if w < 10:
+            return
+        y = px(SPACE[3])
+        self.create_text(x, y, text=self.big, font=F["stat"], fill=T["text"], anchor="nw")
+        self.create_text(x, y + self.nh, text=self.caption, font=F["caption"],
+                         fill=T["success"] if getattr(self, "ready", False) else T["muted"], anchor="nw")
+        by, bw = y + self.nh + self.sh + px(SPACE[2]), w - 2 * x
+        put(self, x, by, shape(bw, self.bar_h, self.bar_h / 2, T["control"]))
+        if self.fill.value > 0.001:
+            put(self, x, by, shape(max(self.bar_h, round(bw * self.fill.value)), self.bar_h,
+                                   self.bar_h / 2, T["stat3"]))
+
+
+class PlayButton(tk.Canvas):
+    """The clip's play button: the hover-bar circle (white) with a dark glyph. fade() dims it
+    with the rest of the clip card while one clip hands over to the next."""
+
+    def __init__(self, parent, command):
+        self.d, self.ring = px(32), px(2)
+        n = self.d + 2 * self.ring
+        super().__init__(parent, width=n, height=n, bg=parent.cget("bg"), highlightthickness=0, bd=0,
+                         takefocus=1, cursor="hand2")
+        self.command, self.k, self.focused = command, 1.0, False
+        redraw = Redraw(self, self.draw)
+        self.hover = Tween(self, redraw, 0.0)
+        self.bind("<Enter>", lambda e: self.hover.to(1, MOTION["hover"], ease_colour))
+        self.bind("<Leave>", lambda e: self.hover.to(0, MOTION["hover"], ease_colour))
+        self.bind("<Button-1>", lambda e: self.command())
+        self.bind("<FocusIn>", lambda e: (setattr(self, "focused", True), self.draw()))
+        self.bind("<FocusOut>", lambda e: (setattr(self, "focused", False), self.draw()))
+        for key in ("<space>", "<Return>"):
+            self.bind(key, lambda e: (self.command(), "break")[1])
+        self.draw()
+
+    def fade(self, k):
+        self.k = k
+        self.draw()
+
+    def draw(self):
+        clear(self)
+        bg = self.cget("bg")
+        fill = mix(bg, mix(T["select"], T["select_hover"], self.hover.value), self.k)
+        if self.focused:
+            put(self, 0, 0, shape(self.d + 2 * self.ring, self.d + 2 * self.ring, (self.d + 2 * self.ring) / 2,
+                                  "", mix(bg, T["focus"], self.k), max(1, px(1.5))))
+        put(self, self.ring, self.ring, shape(self.d, self.d, self.d / 2, fill))
+        self.create_text(self.ring + self.d / 2 + px(1), self.ring + self.d / 2, text=GLYPH["play"],
+                         font=F["icon"], fill=mix(bg, T["select_contrast"], self.k))
+
+
+class ReviewPage(tk.Frame):
+    """Settings > Review: check clips for the voice fine-tuning. Progress, one clip at a time,
+    training data, and importing a trained model. What it says comes from speechui; what it
+    shows comes from app.review (a speechui.ReviewState). Long jobs run in threads and keep
+    their state in app.review_jobs, so leaving the page does not lose them."""
+
+    def __init__(self, parent, panel):
+        super().__init__(parent, bg=T["bg"])
+        self.panel, self.app = panel, panel.app
+        self.state, self.jobs = self.app.review, self.app.review_jobs
+        self.state.sync()
+        self.current, self.locked, self.entering = None, False, False
+        self.fader = Tween(self, self._paint, 1.0)
+
+        self.g_progress = group(self, "Progress")
+        self.stat = BigStat(self.g_progress)
+        self.stat.pack(fill="x")
+        self.g_progress.rows = 1
+        self.older = tk.Frame(self.g_progress, bg=self.g_progress.cget("bg"))
+        self.older.pack(fill="x")
+        self.g_clip = group(self, "Clip")
+        self._build_clip(self.g_clip)
+        label(self, "Enter accept · Ctrl+Right skip · Ctrl+Delete reject · Ctrl+P replay",
+              "caption", "muted").pack(fill="x", padx=px(SPACE[1]), pady=(px(SPACE[1]), 0))
+        self.g_data = group(self, "Training data")
+        self.g_models = group(self, "Models")
+
+        self.draw_progress()
+        self.draw_data()
+        self.draw_models()
+        self._show(animate=False)
+        self.bind("<Destroy>", lambda e: e.widget is self and self._stop_audio())
+
+    # -- the clip card
+    def _build_clip(self, body):
+        bg = body.cget("bg")
+        self.card_box = tk.Frame(body, bg=bg)
+        self.face = tk.Frame(self.card_box, bg=bg)
+        self.face.pack(fill="x", padx=px(SPACE[4]), pady=(px(SPACE[3]), 0))
+        top = tk.Frame(self.face, bg=bg)
+        top.pack(fill="x")
+        self.play = PlayButton(top, self._play)
+        self.play.pack(side="left")
+        self.dur = label(top, "", "caption", "muted")
+        self.dur.pack(side="left", padx=px(SPACE[2]))
+        self.tag = label(top, "", "caption", "muted")
+        self.tag.pack(side="right")
+        self.heard = label(self.face, "Heard", "caption", "muted")
+        self.heard.pack(fill="x", pady=(px(SPACE[2]), px(SPACE[1])))
+        self.field = RoundedText(self.face, height=3, radius="control")
+        self.field.pack(fill="x")
+        self.rule = label(self.face, "Write what you said: no fillers, bullets or $.", "caption", "muted")
+        self.rule.pack(fill="x", pady=(px(SPACE[1]), 0))
+        t = self.field.text
+        for seq, fn in (("<Return>", self.accept), ("<Control-Right>", self.skip),
+                        ("<Control-Delete>", self.reject), ("<Control-p>", self._play),
+                        ("<Control-P>", self._play)):
+            t.bind(seq, lambda e, fn=fn: (fn(), "break")[1])
+        acts = tk.Frame(self.card_box, bg=bg)
+        acts.pack(fill="x", padx=px(SPACE[4]), pady=px(SPACE[3]))
+        Button(acts, "Accept", self.accept, kind="primary").pack(side="left")
+        Button(acts, "Skip", self.skip).pack(side="left", padx=px(SPACE[2]))
+        Button(acts, "Reject", self.reject, kind="danger").pack(side="right")
+        self.empty = tk.Frame(body, bg=bg)
+        label(self.empty, "Nothing to check", "body_strong").pack(fill="x", padx=px(SPACE[4]),
+                                                                  pady=(px(SPACE[4]), 0))
+        label(self.empty, "New dictations appear here as you use LocalFlow.", "caption", "muted").pack(
+            fill="x", padx=px(SPACE[4]), pady=(0, px(SPACE[4])))
+
+    def _paint(self, k):
+        """Fade the clip's content towards the card colour (k 1 = fully shown) and, while a new
+        clip arrives, let it rise the last few pixels."""
+        bg = self.g_clip.cget("bg")
+        for w in (self.dur, self.tag, self.heard, self.rule):
+            w.config(fg=mix(bg, T["muted"], k))
+        self.field.text.config(fg=mix(T["control"], T["text"], k))
+        self.play.fade(k)
+        rise = round((1 - k) * px(MOTION["rise"])) if self.entering else 0
+        self.face.pack_configure(pady=(px(SPACE[3]) + rise, 0))
+
+    def _show(self, animate=True):
+        """Show the next clip: the old one fades out, the new one fades in and rises."""
+        if animate and self.current:
+            self.locked, self.entering = True, False
+            self.fader.to(0, MOTION["exit"], ease_out, done=self._swap)
+        else:
+            self._swap(animate=False)
+
+    def _swap(self, animate=True):
+        self.locked = False
+        self.current = self.state.current()
+        if not self.current:
+            self.card_box.pack_forget()
+            self.empty.pack(fill="x")
+            self._stop_audio()
+            self.fader.set(1)
+            return
+        self.empty.pack_forget()
+        self.card_box.pack(fill="x")
+        name, entry, secs = self.current
+        self.dur.config(text=f"{secs:.1f} s")
+        self.tag.config(text=speechui.clip_tags(entry, self.app.dictionary.words()))
+        t = self.field.text
+        t.delete("1.0", "end")
+        t.insert("1.0", entry["raw"])
+        t.edit_reset()
+        t.focus_set()
+        if animate:
+            self.entering = True
+            self.fader.set(0)
+            self.fader.to(1, MOTION["enter"], ease_out, done=lambda: setattr(self, "entering", False))
+        else:
+            self.fader.set(1)
+        self._play()
+
+    def _play(self):
+        if self.current:
+            try:
+                winsound.PlaySound(str(self.state.clips.folder / self.current[0]),
+                                   winsound.SND_FILENAME | winsound.SND_ASYNC)
+            except RuntimeError:
+                pass
+
+    @staticmethod
+    def _stop_audio():
+        try:
+            winsound.PlaySound(None, winsound.SND_PURGE)
+        except RuntimeError:
+            pass
+
+    def accept(self):
+        if self.locked or not self.current:
+            return
+        done = speechui.verdict(self.current[1]["raw"], self.field.text.get("1.0", "end-1c"))
+        if done:    # emptied text is not a label: use Reject for a clip with nothing in it
+            self._finish(*done)
+
+    def reject(self):
+        if not self.locked and self.current:
+            self._finish("rejected", "")
+
+    def skip(self):
+        if not self.locked and self.current:
+            self.state.skip()
+            self._show()
+
+    def _finish(self, status, label_text):
+        self._stop_audio()
+        self.state.record(self.current[0], status, label_text)
+        self.draw_progress()
+        self.draw_data()
+        self.panel.update_review_count()
+        self._show()
+
+    def sync(self):
+        """The files changed (new dictation, finished backfill): bring the page up to date
+        without disturbing the clip being checked."""
+        if self.state.sync():
+            self.draw_progress()
+            self.draw_data()
+            if not self.current:
+                self._swap(animate=False)
+
+    # -- progress and older clips
+    def draw_progress(self):
+        self.stat.set(**speechui.progress(self.state.checked))
+        for w in self.older.winfo_children():
+            w.destroy()
+        self.older.rows = 1
+        job = self.jobs["backfill"]
+        info = speechui.older_clips(self.state.missing, job)
+        if not info:
+            return
+        engine = self.app.engine
+        ok = bool(engine) and "Parakeet" in engine.name
+        r = row(self.older, info["text"], None if ok or job else "Needs the Parakeet engine, running")
+        if info["button"]:
+            btn = Button(r, info["button"], self.prepare_old, font=F["caption"])
+            btn.enabled = ok
+            btn.draw()
+            btn.pack()
+
+    def prepare_old(self):
+        """Run the speech model over old clips that lack raw text (clips.backfill), here, in
+        the background, with the engine that is already loaded."""
+        engine, app = self.app.engine, self.app
+        if self.jobs["backfill"] or not engine:
+            return
+        self.jobs["backfill"] = (0, self.state.missing)
+
+        def work():
+            try:
+                app.clips.backfill(
+                    lambda a: engine.transcribe(normalize(a)), engine.name, engine.version, SESSION_ID,
+                    progress=lambda i, n: app.post("call", lambda: self._job_changed("backfill", (i, n))))
+            except Exception as e:
+                log("Prepare older clips failed:", repr(e))
+            app.post("call", lambda: self._job_changed("backfill", None))
+
+        threading.Thread(target=work, daemon=True).start()
+        self.draw_progress()
+
+    def _job_changed(self, name, value):
+        """Called on the UI thread when a background job reports. The page may be gone."""
+        self.jobs[name] = value
+        panel = self.app.panel
+        page = panel._pages.get("Review")
+        if page is not None and page.winfo_exists():
+            page = page.review
+            page.sync()
+            page.draw_progress()
+            page.draw_data()
+            page.draw_models()
+        else:
+            self.app.review.sync()
+        panel.update_review_count()
+
+    # -- training data
+    def draw_data(self):
+        b = self.g_data
+        for w in b.winfo_children():
+            w.destroy()
+        b.rows = 0
+        job = self.jobs["prep"]
+        running = job == "running"
+        ok, why = speechui.prep_row(self.state.checked, running)
+        r = row(b, "Prepare training data", why or "Cuts your checked clips into a zip, on this PC")
+        btn = Button(r, "Prepare", self.prepare_data, font=F["caption"])
+        btn.enabled = ok and bool(self.app.engine)
+        btn.draw()
+        btn.pack()
+        if isinstance(job, tuple) and job[0] == "error":
+            row(b, "Couldn't prepare the data", job[1])
+        zip_path = job[1]["zip"] if isinstance(job, tuple) and job[0] == "done" else latest_zip()
+        if zip_path:
+            r = row(b, "Training data zip", str(zip_path))
+            Button(r, "Open folder", lambda: os.startfile(Path(zip_path).parent), font=F["caption"]).pack()
+        if isinstance(job, tuple) and job[0] == "done" and not job[1]["test_complete"]:
+            row(b, "Test set not full yet", "The test set is under 15 minutes: check more clips before training")
+        new, due, why = retrain_status()
+        row(b, "Train again", speechui.retrain_line(due, why, new))
+
+    def prepare_data(self):
+        """Cut the checked clips into a training set (dataprep.build) off the UI thread."""
+        engine, app = self.app.engine, self.app
+        if self.jobs["prep"] == "running" or not engine:
+            return
+        self.jobs["prep"] = "running"
+        verdicts = dict(self.state.verdicts)
+
+        def work():
+            import dataprep
+            try:
+                out = dataprep.build(
+                    app.clips, verdicts, TRAIN_DIR / "prep", lambda a: engine.transcribe(normalize(a)),
+                    TRAIN_DIR / "prep" / "test_days.json",
+                    terms=app.dictionary.words() + app.starter.words())
+                result = ("done", out)
+            except Exception as e:
+                log("Prepare training data failed:", repr(e))
+                result = ("error", str(e)[:200])
+            app.post("call", lambda: self._job_changed("prep", result))
+
+        threading.Thread(target=work, daemon=True).start()
+        self.draw_data()
+
+    # -- models
+    def draw_models(self):
+        b = self.g_models
+        for w in b.winfo_children():
+            w.destroy()
+        b.rows = 0
+        job = self.jobs["import"]
+        r = row(b, "Import a trained model",
+                "Checking the model…" if job == "running" else
+                "Pick the myvoice-… folder you copied back from Drive")
+        btn = Button(r, "Choose folder", self.import_model, font=F["caption"])
+        btn.enabled = job != "running"
+        btn.draw()
+        btn.pack()
+        if isinstance(job, tuple):
+            kind, rows = job
+            for name, detail, ok in rows:
+                r = row(b, name.replace("_", " ").capitalize() if kind == "ok" else name, detail or None)
+                tk.Label(r, text=GLYPH["check"] if ok else GLYPH["cancel"], font=F["icon"],
+                         fg=T["success"] if ok else T["danger"], bg=r.cget("bg")).pack()
+            if kind == "ok":
+                row(b, "Imported", "Pick My voice in Settings > General > Speech model")
+
+    def import_model(self):
+        """Folder picker, then modelstore.import_model with the speed test, off the UI thread."""
+        if self.jobs["import"] == "running":
+            return
+        folder = filedialog.askdirectory(parent=self.winfo_toplevel(), title="Choose the trained model folder")
+        if not folder:
+            return
+        self.jobs["import"] = "running"
+        app = self.app
+
+        def work():
+            try:
+                report = run_import(folder, app.cfg)
+                result = ("ok", speechui.gate_rows(report))
+            except modelstore.Refused as e:
+                result = ("refused", speechui.refused_rows(str(e)))
+            except Exception as e:
+                log("Import failed:", repr(e))
+                result = ("refused", [(str(e)[:200], "", False)])
+            app.post("call", lambda: self._job_changed("import", result))
+
+        threading.Thread(target=work, daemon=True).start()
+        self.draw_models()
+
+
+def latest_zip():
+    """The newest training zip dataprep made, or None."""
+    zips = sorted((TRAIN_DIR / "prep").glob("**/*.zip"), key=lambda p: p.stat().st_mtime) \
+        if (TRAIN_DIR / "prep").exists() else []
+    return zips[-1] if zips else None
+
+
 def make_icon_image(size=64, color=(96, 205, 255)):
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -3655,6 +4075,8 @@ class App:
         self.dictionary = Dictionary(DICT_PATH)
         self.clips = clips.Clips(TRAIN_DIR)
         self.monitor = monitor.Monitor(MONITOR_PATH)
+        self.review = speechui.ReviewState(self.clips, review.Reviews(TRAIN_DIR), self.dictionary.words)
+        self.review_jobs = {"backfill": None, "prep": None, "import": None}   # shown on the Review page
         self.last_model = STOCK_MODEL     # the model that heard the latest Dictation
         self.starter = starter.StarterWords(self.cfg["starter_groups"], yours=self.dictionary)
         self.mics = Mics()
@@ -4598,21 +5020,20 @@ def backfill_raw():
 def model_stats():
     """`localflow.py --model-stats`: Fixes per 100 dictated words for each speech model, and
     whether it is time to train again."""
-    import review
-    from datetime import date
     rates = monitor.Monitor(MONITOR_PATH).rates()
     for model, r in sorted(rates.items()):
         print(f"{model:32} {r['words']:7} words  {r['fixes']:5} Fixes  {r['per100']} per 100 words")
-    mine = modelstore.available(MODELS_DIR)
-    last = date.fromisoformat(mine[0][0][len(modelstore.PREFIX):]) if mine else None
-    clips_, verdicts = clips.Clips(TRAIN_DIR), review.Reviews(TRAIN_DIR).verdicts()
-    new = review.verified_seconds(clips_, {n: v for n, v in verdicts.items()
-                                           if last is None or v["at"][:10] > last.isoformat()})
-    current = load_config().get("speech_model", "stock")
-    due, why = monitor.retrain_due(new, last, date.today(), rates,
-                                   STOCK_MODEL if current == "stock" else current, STOCK_MODEL)
+    new, due, why = retrain_status(rates)
     print(f"Checked audio since the last training: {new / 3600:.1f} h")
     print("Time to train again: " + ("yes, " if due else "not yet, ") + why)
+
+
+def retrain_status(rates=None):
+    """(checked seconds since the last training, due, why) from the files on this PC."""
+    return speechui.retrain_status(
+        clips.Clips(TRAIN_DIR), review.Reviews(TRAIN_DIR).verdicts(), MODELS_DIR,
+        monitor.Monitor(MONITOR_PATH).rates() if rates is None else rates,
+        load_config().get("speech_model", "stock"), datetime.now().date(), STOCK_MODEL)
 
 
 def prep_data():
@@ -4635,17 +5056,18 @@ def prep_data():
     print(f"Copy this to Drive (LocalFlow-training/data): {out['zip']}")
 
 
-def import_model(folder):
-    """`localflow.py --import-model <folder>`: bring a trained My voice model from Drive into
-    models/, measure its speed here against Stock, and keep it only if every gate passes."""
-    import modelstore
+def run_import(folder, cfg):
+    """Bring a trained My voice model from a folder into models/, time it against Stock here
+    and keep it only if every gate passes. Returns its report; raises modelstore.Refused
+    (a gate failed) or ValueError (not enough saved clips to time it). Slow: run it off the
+    UI thread."""
     import onnx_asr
-    cfg = load_config()
     clips_ = clips.Clips(TRAIN_DIR)
     audios = [normalize(clips_.read(n)) for n in sorted(clips_.entries())
               if 5 <= clips_.seconds(n) <= 20][:12]
     if len(audios) < 6:
-        sys.exit("Not enough saved clips (5-20 s) to time the model. Turn on training recordings first.")
+        raise ValueError("Not enough saved clips (5-20 s) to time the model. "
+                         "Turn on training recordings first.")
 
     def measure(path):
         stock = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v2", quantization="int8",
@@ -4654,10 +5076,15 @@ def import_model(folder):
                                   providers=["CPUExecutionProvider"])
         return modelstore.measure_speed(stock, new, audios)
 
+    return modelstore.import_model(folder, MODELS_DIR, measure, active=cfg.get("speech_model"))
+
+
+def import_model(folder):
+    """`localflow.py --import-model <folder>`: see run_import."""
     try:
-        report = modelstore.import_model(folder, MODELS_DIR, measure, active=cfg.get("speech_model"))
-    except modelstore.Refused as e:
-        sys.exit(f"Refused: {e}")
+        report = run_import(folder, load_config())
+    except (modelstore.Refused, ValueError) as e:
+        sys.exit(f"Refused: {e}" if isinstance(e, modelstore.Refused) else str(e))
     for name, gate in report["gates"].items():
         print(f"{name:12} {gate['status']:8} {gate['detail']}")
     print("Imported. Choose it in Settings > Speech model.")

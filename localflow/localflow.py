@@ -4575,7 +4575,29 @@ def backfill_raw():
     print(f"\nDone: {n} clips filled.")
 
 
+def prep_data():
+    """`localflow.py --prep-data`: build the training data (manifests, segments, a hash and a
+    zip to copy to Drive) from the clips you have checked in the Review queue."""
+    import dataprep
+    import review
+    cfg = load_config()
+    cfg["engine"] = "parakeet"
+    engine = Engine(cfg)
+    verdicts = review.Reviews(TRAIN_DIR).verdicts()
+    out = dataprep.build(clips.Clips(TRAIN_DIR), verdicts, TRAIN_DIR / "prep",
+                         lambda a: engine.transcribe(normalize(a)),
+                         TRAIN_DIR / "prep" / "test_days.json")
+    print(f"Data {out['hash'][:12]}: {out['parts']}")
+    print(f"Dropped pieces: {out['dropped_pieces']}, skipped clips: {out['skipped_clips']}")
+    if not out["test_complete"]:
+        print("The test set is not 15 minutes yet: check more clips before training.")
+    print(f"Copy this to Drive (LocalFlow-training/data): {out['zip']}")
+
+
 if __name__ == "__main__":
+    if "--prep-data" in sys.argv:
+        prep_data()
+        sys.exit(0)
     if "--backfill-raw" in sys.argv:
         backfill_raw()
         sys.exit(0)

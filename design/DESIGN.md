@@ -103,6 +103,47 @@ the wake word" switch · Routines · Names · What you can say.
   muted note ("Open Spotify" · switches if it's running).
 - Icons are the real Windows ones (apps, folders, drives, Settings), taken at runtime.
 
+## Review page and Speech model (voice fine-tuning, Dec 2026)
+Decided without the owner's per-question input (they delegated it); change freely.
+Uses existing tokens only. Spec: docs/specs/voice-fine-tuning.md.
+
+**Sidebar item "Review"** (glyph E73E), a muted count of clips waiting right of the label
+(no red badge). Groups, top to bottom: Progress · Clip · Training data · Models.
+- **Progress card:** stat-corner style. Big number "0.4 h" with caption "checked of 1 h
+  needed for the first training", thin `--color-stat-3` bar. After 1 h: "Ready to train".
+- **Older clips row** (only while clips lack raw text): "1,001 older clips need a quick
+  re-listen first" + "Prepare" button; shows "412 of 1,001" while it runs in the background.
+- **Clip card** (one clip at a time, never a list): top row is a white circle play button
+  (the hover-bar circle, dark glyph), duration, and a muted tag at the right when it
+  applies ("You fixed this", "Has a Dictionary word"). Below: caption "Heard" muted, the
+  editable text field prefilled with the raw text (radius-control, accent focus edge, 3
+  lines), and a muted one-line rule: "Write what you said: no fillers, bullets or $."
+  Actions: **Accept** (the one white primary button), **Skip**, and **Reject** (danger
+  text button, for silence, music or someone else). Key caps in muted caption under the
+  card: Enter accept · Ctrl+Right skip · Ctrl+Delete reject · Ctrl+P replay. The clip
+  plays on arrival. Editing the text then Enter saves "edited"; unchanged is "accepted".
+- **Moving to the next clip:** old content fades out in `--duration-exit`, new fades in
+  with a `--rise-distance` rise over `--duration-enter` (ease-out). Nothing else moves.
+- **Empty state:** "Nothing to check" with muted "New dictations appear here as you use
+  LocalFlow." No illustration.
+- **Training data group:** row "Prepare training data" (button, disabled below 1 h of
+  checked audio, muted why). While it runs: "Cutting clips…". Done: the zip path as muted
+  text, "Open folder" button. A second row says when to train again ("Not yet: needs 1 h
+  of new checked audio" or "Time to train again: 1.2 h new") from `monitor.retrain_due`.
+- **Models group:** "Import a trained model" (button, opens a folder picker). Result is
+  a list of gate rows: name, detail in muted caption, a check (`--color-success`) or ✕
+  (`--color-danger`) at the right. A refused model shows its failed rows and nothing else.
+
+**Settings, General page: "Speech model" row** (title, description "Stock, or your
+trained voice"), a segmented capsule `Stock | My voice` (selected = white). "My voice"
+shows its date in the caption under the title ("Trained 20 Dec 2026"). Disabled, with
+"No trained model yet", until one passes. Changing it reloads the engine; the pill says
+"Loading speech model…" and the segment holds its state. A fallback to Stock shows the
+Engine's notice once on the pill.
+- **Stats:** a read-only row under it, "Fixes per 100 words", one thin bar per model
+  (Stock `--color-stat-1`, My voice `--color-stat-2`), numbers in `--text-body`. Hidden
+  until a model has 100 dictated words. Lower is better; caption says so.
+
 ## Component conventions
 - One primary (white) button per view at most ("Add", "Paste" on a card).
 - White fill is reserved for: ON switches, the selected nav capsule, the hover-bar

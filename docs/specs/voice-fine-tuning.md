@@ -183,7 +183,7 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
 - [ ] 2. Review queue UI (needs `/design-grill` first). Done: queue order, verdict log,
       verified hours (`review.py`, tested). Waiting: the screen. Low confidence is not
       stored by onnx-asr, so "Fixed first, then Dictionary words" is the priority.
-- [ ] 3. Local data prep: normalise, segment, split by day, NeMo manifests, data hash, zip
+- [x] 3. Local data prep (`dataprep.py`, tested; run by the owner after Review): normalise, segment, split by day, NeMo manifests, data hash, zip
 - [ ] 4. Colab notebook in the repo, no data in it
 - [ ] 5. Evaluation and ship-gate report
 - [ ] 6. Local model import command plus the speed gate

@@ -180,7 +180,9 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
 
 - [x] 1. Capture: `clips.py` saves raw text, engine, model version, session id; old
       clips get raw text by local re-transcription (`localflow.py --backfill-raw`, run by the owner)
-- [ ] 2. Review queue UI (needs `/design-grill` first)
+- [ ] 2. Review queue UI (needs `/design-grill` first). Done: queue order, verdict log,
+      verified hours (`review.py`, tested). Waiting: the screen. Low confidence is not
+      stored by onnx-asr, so "Fixed first, then Dictionary words" is the priority.
 - [ ] 3. Local data prep: normalise, segment, split by day, NeMo manifests, data hash, zip
 - [ ] 4. Colab notebook in the repo, no data in it
 - [ ] 5. Evaluation and ship-gate report

@@ -52,7 +52,10 @@ class Clips:
         for line in meta.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 e = json.loads(line)
-                out.setdefault(e["audio"], {}).update(e)
+                seen = out.setdefault(e["audio"], {})
+                if "text" in e and "text" in seen:
+                    e = {**e, "fixed": True}      # a later text is a Fix
+                seen.update(e)
         return out
 
     def pairs(self):
@@ -64,6 +67,10 @@ class Clips:
         with wave.open(str(self.folder / name), "rb") as w:
             data = w.readframes(w.getnframes())
         return np.frombuffer(data, np.int16).astype(np.float32) / 32767
+
+    def seconds(self, name):
+        with wave.open(str(self.folder / name), "rb") as w:
+            return w.getnframes() / w.getframerate()
 
     def backfill(self, transcribe, engine, model, session, progress=None):
         """Give clips saved before raw text was kept their raw text, by running the speech

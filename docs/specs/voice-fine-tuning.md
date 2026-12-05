@@ -171,21 +171,19 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
 
 ## Waiting on the owner
 
-- `/design-grill` for the Review queue and the Settings "Speech model" row (DESIGN.md has
-  no section for either) before slice 2 UI and slice 7 UI.
 - Reviewing 1 h of clips, running the Colab notebook, copying the model back, switching.
 
-## Owner steps (until the screens exist)
+## Owner steps
 
 Run these from `localflow\` with `.venv\Scripts\python localflow.py <flag>` (stop the app first
 for the first two; they load the speech model):
 
 1. `--backfill-raw`: re-transcribe old clips (13 h of audio; leave it running).
-2. Review ~1 h of clips in the Review queue (screen pending).
-3. `--prep-data`: copy the printed zip to Drive `LocalFlow-training/data/`.
+2. Review ~1 h of clips in Settings > Review (pin the window so it stays open). Press Prepare there for older clips instead of step 1 if you prefer.
+3. Settings > Review > Training data > Prepare (or `--prep-data`): copy the zip to Drive `LocalFlow-training/data/`.
 4. Colab: open `notebooks/voice_finetune.ipynb`, set `DATA_ZIP`, L4 GPU, Run all.
-5. Copy `LocalFlow-training/models/myvoice-<date>/` to the PC, then `--import-model <folder>`.
-6. Switch model by setting `"speech_model": "myvoice-<date>"` in config.json (Settings row pending).
+5. Copy `LocalFlow-training/models/myvoice-<date>/` to the PC, then Settings > Review > Models > Choose folder (or `--import-model <folder>`).
+6. Switch model in Settings > General > Speech model.
 7. `--model-stats` shows Fixes per 100 words per model and whether to train again.
 
 ## Progress
@@ -204,9 +202,8 @@ for the first two; they load the speech model):
       zip as `tools/`, speed gate filled in by the import command)
 - [x] 6. Local model import command plus the speed gate (`modelstore.py`, tested;
       `localflow.py --import-model <folder>`)
-- [ ] 7. Settings "Speech model: Stock / My voice (date)" with fallback to Stock.
-      Done: `speech_model` setting, `modelstore.choose/load`, Engine falls back to Stock with
-      a notice. Waiting: the Settings row (needs `/design-grill`).
-- [ ] 8. Monitoring: Fixes per 100 words per model version.
-      Done: `monitor.py` records and scores per model, `retrain_due`, `localflow.py
-      --model-stats`. Waiting: showing it in Settings (needs `/design-grill`).
+- [x] 7. Settings "Speech model: Stock / My voice (date)" in General, with fallback to Stock
+      (`speech_model` setting, `modelstore.choose/load`, Engine fallback notice, row in
+      `Panel._speech_model_rows`; switching reloads the engine in the background).
+- [x] 8. Monitoring: Fixes per 100 words per model version (`monitor.py`, `--model-stats`,
+      and a read-only row under the Speech model row once a model has 100 words).

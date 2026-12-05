@@ -1717,15 +1717,16 @@ class Switch(tk.Canvas):
 class Segmented(tk.Canvas):
     """Pick one of a few options; a white capsule slides to the chosen one."""
 
-    def __init__(self, parent, options, value, command):
-        self.options, self.value, self.command = options, value, command
+    def __init__(self, parent, options, value, command, enabled=True):
+        self.options, self.value, self.command, self.enabled = options, value, command, enabled
         f = tkfont.Font(font=F["caption"])
         self.pad, self.h = px(3), f.metrics("linespace") + px(12)
         self.widths = [f.measure(text) + px(24) for _, text in options]
         self.xs = [self.pad + sum(self.widths[:i]) for i in range(len(options))]
         self.w = sum(self.widths) + 2 * self.pad
         super().__init__(parent, width=self.w, height=self.h, bg=parent.cget("bg"),
-                         highlightthickness=0, bd=0, takefocus=1, cursor="hand2")
+                         highlightthickness=0, bd=0, takefocus=1 if enabled else 0,
+                         cursor="hand2" if enabled else "arrow")
         self.focused = False
         i = self._index(value)
         self.redraw = Redraw(self, self.draw)
@@ -1747,7 +1748,7 @@ class Segmented(tk.Canvas):
 
     def choose(self, i):
         value = self.options[i][0]
-        if value != self.value:
+        if self.enabled and value != self.value:
             self.value = value
             self.thumb.to(float(i))
             self.command(value)
@@ -1763,11 +1764,11 @@ class Segmented(tk.Canvas):
         x = self.xs[lo] + (self.xs[hi] - self.xs[lo]) * k
         tw = self.widths[lo] + (self.widths[hi] - self.widths[lo]) * k
         ih = self.h - 2 * self.pad
-        put(self, x, self.pad, shape(round(tw), ih, ih / 2, T["select"]))
+        put(self, x, self.pad, shape(round(tw), ih, ih / 2, T["select"] if self.enabled else T["control_hover"]))
         for i, (_, text) in enumerate(self.options):
             near = max(0.0, 1 - abs(t - i))
             self.create_text(self.xs[i] + self.widths[i] / 2, self.h / 2, text=text, font=F["caption"],
-                             fill=mix(T["dim"], T["select_contrast"], near))
+                             fill=mix(T["dim"], T["select_contrast"], near) if self.enabled else T["disabled"])
 
 
 def key_chip(parent, text):
@@ -3106,6 +3107,8 @@ class Panel(Popup):
         if cfg["engine"] != running:
             r = row(b, "Restart LocalFlow", "Takes about 10 seconds")
             Button(r, "Restart now", self.app.restart, kind="primary", font=F["caption"]).pack()
+        elif running == "parakeet":
+            self._speech_model_rows(b)
 
         b = group(p, "App")
         self._switch(row(b, "Sounds", "Beep when recording starts and stops"), "sounds")
@@ -3130,6 +3133,24 @@ class Panel(Popup):
         foot.pack(fill="x", pady=(px(SPACE[3]), 0))
         Button(foot, "Open config.json", lambda: os.startfile(CONFIG_PATH), kind="subtle",
                font=F["caption"]).pack(side="left")
+
+    def _speech_model_rows(self, b):
+        """Stock / My voice, and Fixes per 100 words for each (shown once there are words)."""
+        app = self.app
+        models = modelstore.available(MODELS_DIR)
+        setting = app.cfg.get("speech_model", "stock")
+        if app.engine and (STOCK_MODEL == app.engine.version and "stock" or app.engine.version) != setting:
+            setting = "stock"      # the chosen model failed to load: Stock is what runs
+        m = speechui.speech_model(models, setting)
+        r = row(b, "Speech model", m["caption"] if m["value"] == "custom" or not m["enabled"]
+                else "Stock, or your trained voice")
+        Segmented(r, m["options"], m["value"], lambda v: app.set_speech_model(
+            "stock" if v == "stock" else m["folder"]), enabled=m["enabled"]).pack()
+        custom = m["folder"] if m["enabled"] else None
+        bars = speechui.stats_rows(app.monitor.rates(), STOCK_MODEL, custom)
+        if bars:
+            r = row(b, "Fixes per 100 words", "Lower is better")
+            FixBars(r, bars).pack()
 
     # -- Review
     def _page_review(self, p):
@@ -3690,6 +3711,30 @@ class PlayButton(tk.Canvas):
         put(self, self.ring, self.ring, shape(self.d, self.d, self.d / 2, fill))
         self.create_text(self.ring + self.d / 2 + px(1), self.ring + self.d / 2, text=GLYPH["play"],
                          font=F["icon"], fill=mix(bg, T["select_contrast"], self.k))
+
+
+class FixBars(tk.Canvas):
+    """Fixes per 100 words: one thin bar per speech model, its number at the right."""
+
+    def __init__(self, parent, rows):
+        self.rows = rows
+        self.lh = tkfont.Font(font=F["caption"]).metrics("linespace") + px(SPACE[1])
+        super().__init__(parent, width=px(230), height=self.lh * len(rows), bg=parent.cget("bg"),
+                         highlightthickness=0, bd=0)
+        self.draw()
+
+    def draw(self):
+        clear(self)
+        w, bh = int(float(self.cget("width"))), px(4)
+        lab_w, num_w = px(64), px(40)
+        bw = w - lab_w - num_w
+        for i, (name, value, frac, kind) in enumerate(self.rows):
+            cy = i * self.lh + self.lh / 2
+            self.create_text(0, cy, text=name, font=F["caption"], fill=T["muted"], anchor="w")
+            put(self, lab_w, cy - bh / 2, shape(bw, bh, bh / 2, T["control"]))
+            put(self, lab_w, cy - bh / 2, shape(max(bh, round(bw * frac)), bh, bh / 2,
+                                                T["stat1"] if kind == "stock" else T["stat2"]))
+            self.create_text(w, cy, text=f"{value:.1f}", font=F["body"], fill=T["text"], anchor="e")
 
 
 class ReviewPage(tk.Frame):
@@ -4458,6 +4503,17 @@ class App:
             self.ambient.restart()
         if key == "show_idle_pill":
             self.overlay.show_idle = value
+
+    def set_speech_model(self, setting):
+        """Stock or a My voice folder: save it and load that model in the background. Until it
+        is ready the pill says so, and dictation waits (like at start-up)."""
+        if setting == self.cfg.get("speech_model", "stock"):
+            return
+        self.set_option("speech_model", setting)
+        self.ambient.stop()
+        self.engine = None      # frees the old model before the new one loads
+        self.overlay.set("message", "Loading speech model…")
+        threading.Thread(target=self._load_engine, daemon=True).start()
 
     def open_panel(self, page, tab=None, pinned=False):
         try:

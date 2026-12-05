@@ -129,3 +129,22 @@ def test_speed_is_the_median_time_per_clip(tmp_path):
 
     got = ms.measure_speed(Model(1.0), Model(1.1), [object()] * 5, clock=lambda: t[0], warmup=1)
     assert round(got["stock_s"], 3) == 1.0 and round(got["new_s"], 3) == 1.1
+
+
+def test_load_uses_the_chosen_model_or_falls_back_to_stock_with_a_notice(tmp_path):
+    models = tmp_path / "models"
+    ms.import_model(make_model(tmp_path / "d", name="myvoice-2026-12-12"), models, lambda f: FAST)
+    seen = []
+
+    def loader(folder):
+        seen.append(folder)
+        if folder is not None and broken[0]:
+            raise RuntimeError("bad onnx")
+        return "custom" if folder else "stock"
+
+    broken = [False]
+    assert ms.load("myvoice-2026-12-12", models, loader) == ("custom", "myvoice-2026-12-12", None)
+    broken[0] = True
+    model, name, notice = ms.load("myvoice-2026-12-12", models, loader)
+    assert (model, name) == ("stock", None) and "bad onnx" in notice
+    assert ms.load("stock", models, loader) == ("stock", None, None)

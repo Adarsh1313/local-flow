@@ -35,6 +35,7 @@ OLD_HISTORY_PATH = APP_DIR / "history.txt"
 NOTES_PATH = APP_DIR / "notes.txt"
 DICT_PATH = APP_DIR / "dictionary.json"
 TRAIN_DIR = APP_DIR / "training"
+MONITOR_PATH = APP_DIR / "monitor.jsonl"       # words and Fixes per speech model (local only)
 MODELS_DIR = APP_DIR / "models"               # imported My voice speech models (never committed)
 STOCK_MODEL = "parakeet-tdt-0.6b-v2-int8"      # recorded with each training clip
 SESSION_ID = uuid.uuid4().hex[:8]              # one per app run, so a sitting's clips stay together
@@ -71,6 +72,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 import clips
 import commands
 import dictionary
+import modelstore
+import monitor
 import starter
 import textfx
 import wake
@@ -83,6 +86,7 @@ FRAME = 800  # 50 ms analysis frames
 DEFAULTS = {
     "hold_keys": ["right ctrl"],
     "engine": "parakeet",           # "parakeet" (CPU, fastest) or "whisper"
+    "speech_model": "stock",        # "stock", or a trained My voice folder in models/
     "whisper_model": "small.en",
     "device": "auto",               # "auto", "cuda" or "cpu"
     "beam_size": 1,
@@ -478,14 +482,21 @@ class Engine:
     def __init__(self, cfg):
         self.cfg = cfg
         self.lock = threading.Lock()
+        self.notice = None          # set when the chosen speech model could not be used
         self.vocab = lambda: cfg["vocabulary"]
         if cfg["engine"] == "parakeet":
             import onnx_asr
-            self.model = onnx_asr.load_model(
-                "nemo-parakeet-tdt-0.6b-v2", quantization="int8",
-                providers=["CPUExecutionProvider"])
+
+            def loader(folder):
+                return onnx_asr.load_model(
+                    "nemo-parakeet-tdt-0.6b-v2", str(folder) if folder else None, quantization="int8",
+                    providers=["CPUExecutionProvider"])
+            self.model, custom, self.notice = modelstore.load(
+                cfg.get("speech_model", "stock"), MODELS_DIR, loader)
             self.name = "Parakeet (CPU)"
-            self.version = STOCK_MODEL
+            self.version = custom or STOCK_MODEL
+            if self.notice:
+                log("Speech model:", self.notice)
         else:
             self.model, self.name = self._load_whisper()
             self.version = "whisper-" + cfg["whisper_model"]
@@ -3643,6 +3654,8 @@ class App:
             save_config(self.cfg)
         self.dictionary = Dictionary(DICT_PATH)
         self.clips = clips.Clips(TRAIN_DIR)
+        self.monitor = monitor.Monitor(MONITOR_PATH)
+        self.last_model = STOCK_MODEL     # the model that heard the latest Dictation
         self.starter = starter.StarterWords(self.cfg["starter_groups"], yours=self.dictionary)
         self.mics = Mics()
         self.mic = None            # the open MicStream, kept ready between dictations
@@ -4039,11 +4052,13 @@ class App:
             t = time.time()
             self.engine = Engine(self.cfg)
             self.engine.vocab = lambda: self.cfg["vocabulary"] + self.dictionary.words() + self.starter.words()
-            log(f"Loaded {self.engine.name} in {time.time() - t:.1f}s")
+            log(f"Loaded {self.engine.name} ({self.engine.version}) in {time.time() - t:.1f}s")
             if self.cfg["ambient_mode"]:
                 self.ambient.start()
             self.post("overlay", "message",
                       f"Ready · hold {key_label(self.cfg['hold_keys'])} to dictate", 4)
+            if self.engine.notice:      # a My voice model could not be used: say so once
+                self.post("overlay", "message", self.engine.notice, 6)
             self._refresh_tray()
             self.post("call", lambda: self.panel.visible and self.panel.refresh())
         except Exception as e:
@@ -4349,6 +4364,8 @@ class App:
             paste(text if text.endswith("\n") else text + " ")
             self.last_text = text
             add_history(text, session.duration)
+            self.last_model = self.engine.version
+            self.monitor.dictation(self.last_model, len(text.split()))
             sample = None
             if self.cfg["save_training_data"]:
                 sample = self.clips.save(session.audio, text, raw=raw_text,
@@ -4366,6 +4383,8 @@ class App:
     def _on_corrections(self, pairs, corrected, sample):
         if sample:
             self.clips.update_text(sample, corrected)
+        if pairs:
+            self.monitor.fixes(self.last_model, len(pairs))
         if not self.cfg["learn_corrections"]:
             return
         outcomes = []
@@ -4576,6 +4595,26 @@ def backfill_raw():
     print(f"\nDone: {n} clips filled.")
 
 
+def model_stats():
+    """`localflow.py --model-stats`: Fixes per 100 dictated words for each speech model, and
+    whether it is time to train again."""
+    import review
+    from datetime import date
+    rates = monitor.Monitor(MONITOR_PATH).rates()
+    for model, r in sorted(rates.items()):
+        print(f"{model:32} {r['words']:7} words  {r['fixes']:5} Fixes  {r['per100']} per 100 words")
+    mine = modelstore.available(MODELS_DIR)
+    last = date.fromisoformat(mine[0][0][len(modelstore.PREFIX):]) if mine else None
+    clips_, verdicts = clips.Clips(TRAIN_DIR), review.Reviews(TRAIN_DIR).verdicts()
+    new = review.verified_seconds(clips_, {n: v for n, v in verdicts.items()
+                                           if last is None or v["at"][:10] > last.isoformat()})
+    current = load_config().get("speech_model", "stock")
+    due, why = monitor.retrain_due(new, last, date.today(), rates,
+                                   STOCK_MODEL if current == "stock" else current, STOCK_MODEL)
+    print(f"Checked audio since the last training: {new / 3600:.1f} h")
+    print("Time to train again: " + ("yes, " if due else "not yet, ") + why)
+
+
 def prep_data():
     """`localflow.py --prep-data`: build the training data (manifests, segments, a hash and a
     zip to copy to Drive) from the clips you have checked in the Review queue."""
@@ -4625,6 +4664,9 @@ def import_model(folder):
 
 
 if __name__ == "__main__":
+    if "--model-stats" in sys.argv:
+        model_stats()
+        sys.exit(0)
     if "--import-model" in sys.argv:
         import_model(sys.argv[sys.argv.index("--import-model") + 1])
         sys.exit(0)

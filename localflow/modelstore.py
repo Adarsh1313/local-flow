@@ -114,6 +114,18 @@ def available(models):
     return out
 
 
+def load(setting, models, loader):
+    """(model, folder name or None, notice or None). loader(folder or None) loads a model,
+    None meaning Stock. A custom model that cannot be loaded falls back to Stock."""
+    path, notice = choose(setting, models)
+    if path is not None:
+        try:
+            return loader(path), path.name, None
+        except Exception as e:
+            notice = f"{path.name} failed to load ({e}), using the stock model"
+    return loader(None), None, notice
+
+
 def choose(setting, models):
     """(folder or None, notice or None) for the speech_model setting. None means run Stock;
     a notice is set when the choice could not be honoured."""

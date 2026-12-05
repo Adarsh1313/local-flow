@@ -175,6 +175,19 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
   no section for either) before slice 2 UI and slice 7 UI.
 - Reviewing 1 h of clips, running the Colab notebook, copying the model back, switching.
 
+## Owner steps (until the screens exist)
+
+Run these from `localflow\` with `.venv\Scripts\python localflow.py <flag>` (stop the app first
+for the first two; they load the speech model):
+
+1. `--backfill-raw`: re-transcribe old clips (13 h of audio; leave it running).
+2. Review ~1 h of clips in the Review queue (screen pending).
+3. `--prep-data`: copy the printed zip to Drive `LocalFlow-training/data/`.
+4. Colab: open `notebooks/voice_finetune.ipynb`, set `DATA_ZIP`, L4 GPU, Run all.
+5. Copy `LocalFlow-training/models/myvoice-<date>/` to the PC, then `--import-model <folder>`.
+6. Switch model by setting `"speech_model": "myvoice-<date>"` in config.json (Settings row pending).
+7. `--model-stats` shows Fixes per 100 words per model and whether to train again.
+
 ## Progress
 
 - [x] 1. Capture: `clips.py` saves raw text, engine, model version, session id; old
@@ -189,5 +202,9 @@ Day for the split comes from the clip's file name (`YYYYMMDD-...`); no new field
       zip as `tools/`, speed gate filled in by the import command)
 - [x] 6. Local model import command plus the speed gate (`modelstore.py`, tested;
       `localflow.py --import-model <folder>`)
-- [ ] 7. Settings "Speech model: Stock / My voice (date)" with fallback to Stock
-- [ ] 8. Monitoring: Fixes per 100 words per model version
+- [ ] 7. Settings "Speech model: Stock / My voice (date)" with fallback to Stock.
+      Done: `speech_model` setting, `modelstore.choose/load`, Engine falls back to Stock with
+      a notice. Waiting: the Settings row (needs `/design-grill`).
+- [ ] 8. Monitoring: Fixes per 100 words per model version.
+      Done: `monitor.py` records and scores per model, `retrain_due`, `localflow.py
+      --model-stats`. Waiting: showing it in Settings (needs `/design-grill`).

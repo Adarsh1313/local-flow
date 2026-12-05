@@ -8,7 +8,6 @@ import json
 from datetime import datetime
 
 DONE = ("accepted", "edited", "rejected")
-FIRST_RUN_SECONDS = 3600     # the first training run waits for 1 h of verified audio
 
 
 class Reviews:

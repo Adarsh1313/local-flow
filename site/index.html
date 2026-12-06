@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalFlow: offline dictation for Windows</title>
+<meta name="description" content="Hold Right Ctrl, speak, let go: clean, punctuated text lands wherever your cursor is. Offline and free, on a 2019 budget laptop.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#161618">
+<meta property="og:title" content="LocalFlow: offline dictation for Windows">
+<meta property="og:description" content="Talk. It types. Nothing leaves your laptop.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style id="tokens">
+/* LocalFlow design tokens: direction 2, "Graphite Capsule".
+   Single source of truth. localflow.py mirrors these in its T / F / SPACE / RADIUS /
+   MOTION tables; change a value here first, then there. */
+:root {
+  /* Colour, by role. Smoky graphite with a faint cool cast; white is the "selected" colour. */
+  --color-bg: #161618;             /* window background */
+  --color-nav: #111113;            /* sidebar, a step darker than the page */
+  --color-surface: #1f1f22;        /* cards, popups, the hover bar */
+  --color-surface-hover: #27272b;  /* hovered row / nav item */
+  --color-control: #2a2a2e;        /* buttons, inputs, key caps, switch track (off) */
+  --color-control-hover: #333338;
+  --color-control-active: #232327;
+  --color-border: #34343a;         /* control outlines */
+  --color-edge: #3e3e45;           /* the lit top edge of cards and popups */
+  --color-edge-glow: #55555d;      /* centre of a lit edge / divider; fades to transparent at both ends */
+  --color-divider: #2b2b30;        /* lines between rows; fade out at both ends */
+  --color-text: #f2f2f3;
+  --color-text-muted: #9c9ca4;     /* descriptions (AA on surface: 6.0:1) */
+  --color-text-dim: #c9c9ce;       /* idle icons and labels */
+  --color-text-disabled: #5e5e66;
+  --color-select: #ededee;         /* selected capsule, ON switch, primary button: "white means active" */
+  --color-select-hover: #ffffff;
+  --color-select-contrast: #161618;/* text, icon or knob placed on white */
+  --color-accent: #9cc3e6;         /* muted ice blue: focus glow on inputs, mic tick, listening dot, stat bar */
+  --color-focus: #ffffff;          /* keyboard focus ring */
+  --color-recording: #ff6b5b;      /* recording dot only */
+  --color-danger: #ff9a92;
+  --color-success: #8fd3a6;        /* "Copied" checkmark */
+  --color-stat-1: #9cc3e6;         /* stats corner bars: words, wpm, time saved */
+  --color-stat-2: #d9bb85;
+  --color-stat-3: #8fd3a6;
+
+  /* Type: Segoe UI Variable (Windows 11), Segoe UI fallback */
+  --font-display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --font-icon: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  --text-caption: 12px;   /* descriptions, meta */
+  --text-body: 13px;      /* setting titles, body */
+  --text-subtitle: 13px;  /* group headings (semibold, muted) */
+  --text-title: 22px;     /* page title (display semibold) */
+  --text-stat: 22px;      /* stats corner numbers (display semibold) */
+  --weight-regular: 400;
+  --weight-semibold: 600;
+
+  /* Spacing: one 4 px scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Radius by role. Small things are rounder relative to their size. */
+  --radius-chip: 6px;       /* key caps */
+  --radius-control: 8px;    /* buttons, inputs */
+  --radius-card: 12px;      /* setting groups, transcript cards */
+  --radius-window: 8px;     /* popups and settings: Windows 11 draws this, we can't change it */
+  --radius-capsule: 999px;  /* nav selection, hover bar, pill, switches, segmented control */
+
+  /* Elevation: only floating things (pill, hover bar, command card) cast a shadow; cards use a lit edge instead */
+  --shadow-float: 0 6px 18px rgba(0, 0, 0, .5);
+
+  /* Motion, named by intent */
+  --duration-hover: 120ms;   /* colour fades on hover/press */
+  --duration-move: 200ms;    /* switch knob, nav capsule, hover-bar circle */
+  --duration-enter: 220ms;   /* window fade + rise, hover bar growing out of the pill */
+  --duration-confirm: 1400ms;/* how long "Copied" stays before it turns back */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);        /* movement: fast start, soft landing */
+  --ease-colour: cubic-bezier(.4, 0, .2, 1);       /* colour and opacity */
+  --rise-distance: 8px;      /* how far windows rise as they appear */
+  --duration-exit: 150ms;    /* command card leaving: shorter than it arrived */
+  --duration-breathe: 1600ms;/* one full breath of the command "thinking" dot */
+  --duration-command-hold: 1600ms; /* command card stays after a success */
+  --duration-command-miss: 2400ms; /* command card stays after "No app called" */
+
+  /* Command mode ("Hey Jarvis") */
+  --color-command: var(--color-accent); /* command-mode waveform and thinking dot */
+  --size-command-icon: 32px; /* app icon or glyph tile in the command card */
+  --text-command: 15px;      /* the object line in the command card ("Spotify") */
+  --command-card-min: 200px; /* command card width range: fits its text */
+  --command-card-max: 300px;
+  --size-confirm-icon: 24px; /* app icons in the "Close 6 apps?" row */
+  --duration-confirm-wait: 6000ms; /* silence that cancels a confirmation */
+  --size-row-icon: 20px;     /* app/folder icons in Commands settings rows */
+  --command-card-height: 56px; /* the one-line-pair command card */
+  --size-button: 28px;       /* Close / Cancel in the confirmation card */
+  --size-count-badge: 14px;  /* window-count capsule on a confirmation icon */
+  --command-tip-max: 240px;  /* widest window-title tip */
+  --pill-height: 40px;       /* the active pill; the command card sits above it */
+  --pill-inset: 4px;         /* gap between the pill and the bottom of its window */
+  --opacity-float: .97;      /* the pill and the command card */
+}
+
+/* ---------------------------------------------------------------------------
+   Landing page only (the loud end). Not used by the app, so not mirrored in
+   localflow.py. Web fonts are never loaded: Segoe on Windows, system sans elsewhere.
+   --------------------------------------------------------------------------- */
+:root {
+  --font-web-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-web-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-web-mono: "Cascadia Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --text-display: clamp(40px, 26px + 3.6vw, 72px);  /* hero headline */
+  --text-lead: 18px;          /* value prop under the headline */
+  --text-demo: 20px;          /* text pasted into the demo field */
+  --text-number: 32px;        /* proof numbers under the hero */
+  --leading-display: 1.04;
+  --leading-body: 1.5;
+  --tracking-display: -0.02em; /* tight display type; never letter-spaced caps */
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --measure: 34rem;           /* longest line of body copy */
+  --page-max: 1120px;         /* content width */
+  --label-column: 14rem;     /* title column in the feature rows */
+  --stat-measure: 24ch;      /* longest line of a stat label */
+  --caption-measure: 28ch;   /* longest line of a figure caption */
+  --shot-max: 901px;         /* screenshots are never upscaled past their pixels */
+  --opacity-unsaid: .3;      /* demo words not yet spoken */
+  --scale-press: .97;        /* buttons on press */
+  --pill-width: 248px;        /* the recording pill, as in docs/screenshots */
+  --pill-idle-width: 72px;    /* the pill at rest */
+  --wave-bar: 2px;            /* one waveform bar */
+  --wave-height: 22px;        /* tallest waveform bar */
+  --dot-size: 8px;            /* recording dot and the three "pasting" dots */
+  --border-hair: 1px;         /* lit edges, dividers, outlines */
+  --focus-ring: 2px;          /* keyboard focus ring width */
+  --duration-speak: 2800ms;   /* demo: how long the voice is held */
+  --duration-paste: 600ms;    /* demo: three dots before the text lands */
+}
+</style>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; }
+  html { background: var(--color-bg); }
+  body { color: var(--color-text); font: var(--weight-regular) var(--text-lead)/var(--leading-body) var(--font-web-body); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: var(--focus-ring) solid var(--color-focus); outline-offset: var(--focus-ring); }
+  .wrap { max-width: var(--page-max); margin: 0 auto; padding-inline: var(--space-6); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Header */
+  header .wrap { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-6); font: var(--weight-semibold) var(--text-body)/1 var(--font-web-display); }
+  .mark { width: var(--space-6); height: var(--space-3); border-radius: var(--radius-capsule); background: var(--color-surface); border: var(--border-hair) solid var(--color-border); display: grid; place-items: center start; padding-left: var(--space-1); }
+  .mark::before { content: ""; width: var(--space-1); height: var(--space-1); border-radius: var(--radius-capsule); background: var(--color-recording); }
+
+  /* Hero */
+  .hero .wrap { display: grid; grid-template-columns: 1fr 1.05fr; gap: var(--space-12); align-items: center; padding-block: var(--space-12) var(--space-16); }
+  h1 { font: var(--weight-semibold) var(--text-display)/var(--leading-display) var(--font-web-display); letter-spacing: var(--tracking-display); text-wrap: balance; }
+  .lead { color: var(--color-text-muted); max-width: var(--measure); margin-top: var(--space-5); text-wrap: pretty; }
+  .lead strong { color: var(--color-text); font-weight: var(--weight-regular); }
+  .cta { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-8); padding: var(--space-3) var(--space-5); border-radius: var(--radius-control); background: var(--color-select); color: var(--color-select-contrast); font: var(--weight-semibold) var(--text-body)/var(--leading-body) var(--font-web-body); text-decoration: none; transition: background-color var(--duration-hover) var(--ease-colour), transform var(--duration-hover) var(--ease-out); }
+  .cta:hover { background: var(--color-select-hover); }
+  .cta:active { transform: scale(var(--scale-press)); }
+  .cta svg { width: var(--space-4); height: var(--space-4); fill: currentColor; }
+  .note { margin-top: var(--space-3); color: var(--color-text-muted); font-size: var(--text-caption); }
+
+  /* Card: surface, lit top edge that fades out at both ends, no shadow */
+  .card { position: relative; background: var(--color-surface); border-radius: var(--radius-card); }
+  .card::before { content: ""; position: absolute; inset: 0 var(--space-4) auto; height: var(--border-hair); background: linear-gradient(90deg, transparent, var(--color-edge-glow), transparent); }
+
+  /* Demo */
+  .demo { overflow: hidden; }
+  .bar { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); padding: var(--space-3) var(--space-5); font-size: var(--text-caption); color: var(--color-text-muted); }
+  .bar b { color: var(--color-text-dim); font-weight: var(--weight-regular); }
+  .rule { height: var(--border-hair); margin-inline: var(--space-4); background: linear-gradient(90deg, transparent, var(--color-divider) 15%, var(--color-divider) 85%, transparent); }
+  .out { padding: var(--space-5); font-size: var(--text-demo); line-height: var(--leading-body); min-height: calc(var(--text-demo) * var(--leading-body) * 3 + var(--space-5) * 2); }
+  .out .txt { display: none; }
+  .demo[data-state="done"] .out .txt { display: inline; animation: land var(--duration-enter) var(--ease-out); }
+  @keyframes land { from { opacity: 0; } }
+  .caret { display: inline-block; width: var(--wave-bar); height: calc(var(--leading-body) * 1em); margin-left: var(--wave-bar); background: var(--color-accent); vertical-align: text-bottom; }
+  .said { padding: 0 var(--space-5) var(--space-5); min-height: calc(var(--text-body) * var(--leading-body) * 2 + var(--space-5)); color: var(--color-text-muted); font-size: var(--text-body); }
+  .said .tag { color: var(--color-text-dim); margin-right: var(--space-1); }
+  .said .w { opacity: var(--opacity-unsaid); transition: opacity var(--duration-hover) var(--ease-colour); }
+  .said .w.on { opacity: 1; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-6) var(--space-5) var(--space-5); background: var(--color-nav); }
+  .pill { height: var(--pill-height); width: var(--pill-idle-width); border-radius: var(--radius-capsule); background: var(--color-surface); border: var(--border-hair) solid var(--color-border); box-shadow: var(--shadow-float); display: flex; align-items: center; justify-content: center; gap: var(--space-3); overflow: hidden; transition: width var(--duration-enter) var(--ease-out); }
+  .demo[data-state="rec"] .pill, .demo[data-state="paste"] .pill { width: var(--pill-width); }
+  .pill .dot { width: var(--dot-size); height: var(--dot-size); border-radius: var(--radius-capsule); background: var(--color-recording); flex: none; }
+  .wave { display: flex; align-items: center; gap: var(--space-1); height: var(--wave-height); }
+  .wave i { width: var(--wave-bar); height: var(--wave-height); border-radius: var(--radius-capsule); background: var(--color-text); transform: scaleY(.2); }
+  .dots { gap: var(--space-1); }
+  .dots i { width: var(--dot-size); height: var(--dot-size); border-radius: var(--radius-capsule); background: var(--color-text-dim); }
+  .pill > * { display: none; }
+  .demo[data-state="rec"] .dot, .demo[data-state="rec"] .wave, .demo[data-state="paste"] .dots { display: flex; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3); min-height: var(--space-8); }
+  .key { padding: var(--space-1) var(--space-3); border-radius: var(--radius-chip); background: var(--color-control); border: var(--border-hair) solid var(--color-border); color: var(--color-text-dim); font-size: var(--text-caption); line-height: var(--leading-body); transition: background-color var(--duration-hover) var(--ease-colour), color var(--duration-hover) var(--ease-colour); }
+  .key { box-shadow: inset 0 calc(-1 * var(--wave-bar)) 0 var(--color-border); }
+  .demo[data-state="rec"] .key { background: var(--color-select); border-color: var(--color-select); color: var(--color-select-contrast); }
+  .replay { padding: var(--space-1) var(--space-3); border-radius: var(--radius-control); background: transparent; border: var(--border-hair) solid var(--color-border); color: var(--color-text); font: inherit; font-size: var(--text-caption); line-height: var(--leading-body); cursor: pointer; transition: background-color var(--duration-hover) var(--ease-colour), transform var(--duration-hover) var(--ease-out); }
+  .replay:hover { background: var(--color-control-hover); }
+  .replay:active { transform: scale(var(--scale-press)); background: var(--color-control-active); }
+  .meta { color: var(--color-text-muted); font-size: var(--text-caption); }
+
+  /* Sections */
+  section.more { padding-block: var(--space-16); }
+  h2 { font: var(--weight-semibold) var(--text-number)/var(--leading-display) var(--font-web-display); letter-spacing: var(--tracking-display); max-width: var(--measure); }
+  .sub { color: var(--color-text-muted); margin-top: var(--space-3); max-width: var(--measure); }
+
+  /* Proof: stats-corner style */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-8); padding-block: var(--space-10); }
+  .stat b { display: block; font-variant-numeric: tabular-nums; font: var(--weight-semibold) var(--text-number)/var(--leading-display) var(--font-web-display); letter-spacing: var(--tracking-display); }
+  .stat span { display: block; margin-top: var(--space-2); color: var(--color-text-muted); font-size: var(--text-body); max-width: var(--stat-measure); }
+  .stat::after { content: ""; display: block; width: var(--space-8); height: var(--wave-bar); margin-top: var(--space-4); border-radius: var(--radius-capsule); background: var(--bar); }
+  .stat:nth-child(1) { --bar: var(--color-stat-1); }
+  .stat:nth-child(2) { --bar: var(--color-stat-2); }
+  .stat:nth-child(3) { --bar: var(--color-stat-3); }
+  .stat:nth-child(4) { --bar: var(--color-text-dim); }
+
+  /* What it does: one card, divided rows */
+  .rows { margin-top: var(--space-8); padding-block: var(--space-2); list-style: none; padding-left: 0; }
+  .rows li { display: grid; grid-template-columns: var(--label-column) 1fr; gap: var(--space-2) var(--space-6); padding: var(--space-4) var(--space-6); font-size: var(--text-body); position: relative; }
+  .rows li + li::before { content: ""; position: absolute; top: 0; left: var(--space-6); right: var(--space-6); height: var(--border-hair); background: linear-gradient(90deg, transparent, var(--color-divider) 15%, var(--color-divider) 85%, transparent); }
+  .rows b { font-weight: var(--weight-semibold); }
+  .rows span { color: var(--color-text-muted); }
+  .rows q { color: var(--color-text-dim); }
+
+  /* Real app */
+  .shot { margin-top: var(--space-8); display: grid; gap: var(--space-4); }
+  .shot img { display: block; width: 100%; max-width: var(--shot-max); height: auto; border-radius: var(--radius-window); box-shadow: var(--shadow-float); }
+  .shot figcaption { color: var(--color-text-muted); font-size: var(--text-body); max-width: var(--caption-measure); }
+
+  /* Build notes */
+  .built p { color: var(--color-text-muted); max-width: var(--measure); margin-top: var(--space-4); }
+  .built p strong { color: var(--color-text); font-weight: var(--weight-regular); }
+  .link { display: inline-block; margin-top: var(--space-6); color: var(--color-text); font-size: var(--text-body); text-decoration: underline; text-decoration-color: var(--color-text-disabled); text-underline-offset: var(--space-1); transition: text-decoration-color var(--duration-hover) var(--ease-colour); }
+  .link:hover { text-decoration-color: var(--color-text); }
+
+  /* Run it */
+  .run .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); margin-top: var(--space-8); align-items: start; }
+  pre { padding: var(--space-5) var(--space-6); overflow-x: auto; font: var(--text-body)/var(--leading-body) var(--font-web-mono); color: var(--color-text-dim); }
+  .facts { list-style: none; padding: 0; display: grid; gap: var(--space-3); font-size: var(--text-body); color: var(--color-text-muted); }
+  .facts b { color: var(--color-text); font-weight: var(--weight-regular); }
+  .run .cta { margin-top: var(--space-6); }
+
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-8) var(--space-10); color: var(--color-text-muted); font-size: var(--text-caption); }
+  footer .wrap::before { content: ""; flex-basis: 100%; height: var(--border-hair); margin-bottom: var(--space-5); background: linear-gradient(90deg, var(--color-divider), transparent); }
+
+  @media (max-width: 900px) {
+    .hero .wrap { grid-template-columns: 1fr; gap: var(--space-8); padding-block: var(--space-4) var(--space-12); }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .run .cols { grid-template-columns: 1fr; gap: var(--space-8); }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding-inline: var(--space-5); }
+    .lead { margin-top: var(--space-4); font-size: var(--text-body); }
+    .cta { margin-top: var(--space-5); }
+    .rows li { grid-template-columns: 1fr; padding-inline: var(--space-5); }
+    .stats { gap: var(--space-6); }
+    .out { font-size: var(--text-lead); padding: var(--space-4); min-height: calc(var(--text-lead) * var(--leading-body) * 3 + var(--space-4) * 2); }
+    .said { padding-inline: var(--space-4); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="mark" aria-hidden="true"></span>LocalFlow</div></header>
+
+<main>
+  <section class="hero" aria-labelledby="h">
+    <div class="wrap">
+      <div>
+        <h1 id="h">Talk. It types. Nothing leaves your laptop.</h1>
+        <p class="lead">Hold <strong>Right Ctrl</strong>, speak, let go: clean, punctuated text lands wherever your cursor is. Offline and free, on a 2019 budget laptop.</p>
+        <a class="cta" href="https://github.com/Adarsh1313/local-flow">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+          Get it on GitHub
+        </a>
+        <p class="note">Windows 10 and 11 · MIT licence · runs on the CPU</p>
+      </div>
+
+      <figure class="demo card" data-state="idle" aria-labelledby="demo-cap">
+        <figcaption id="demo-cap" class="sr">Demo: holding Right Ctrl and saying a sentence with fillers; LocalFlow pastes the cleaned sentence into an email.</figcaption>
+        <div class="bar"><span>To <b>Priya</b></span><span>Subject <b>Design review</b></span></div>
+        <div class="rule"></div>
+        <p class="out" aria-live="polite"><span class="txt"></span><span class="caret" aria-hidden="true"></span></p>
+        <p class="said" aria-hidden="true"><span class="tag">You say</span></p>
+        <div class="stage">
+          <div class="pill" aria-hidden="true"><span class="dot"></span><span class="wave"></span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="controls"><span class="key" aria-hidden="true">Right Ctrl</span><button class="replay" type="button">Play again</button><span class="meta" aria-hidden="true"></span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="proof" aria-label="In numbers">
+    <div class="wrap">
+      <div class="rule"></div>
+      <div class="stats">
+        <p class="stat"><b>1.2 s</b><span>median from letting go to text on screen, over 171 real dictations</span></p>
+        <p class="stat"><b>$0</b><span>no account, no word limit. Wispr Flow Pro is $12–15 a month</span></p>
+        <p class="stat"><b>0 bytes</b><span>of audio or text leave the laptop</span></p>
+        <p class="stat"><b>No GPU</b><span>runs on a Ryzen 5 3550H in about 800 MB of RAM</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="more" aria-labelledby="does">
+    <div class="wrap">
+      <h2 id="does">What happens after you let go</h2>
+      <p class="sub">Speech recognition runs on your machine. The cleanup that makes it readable runs before the paste.</p>
+      <ul class="rows card">
+        <li><b>Hold to talk</b><span>Hold Right Ctrl, speak, release. Pasted into any app</span></li>
+        <li><b>Clean text</b><span>Punctuation and casing added, “um” and “uh” dropped, pauses don't break sentences</span></li>
+        <li><b>Numbers as digits</b><span><q>at three thirty</q> becomes 3:30, <q>twenty dollars</q> becomes $20</span></li>
+        <li><b>Spoken lists</b><span><q>One… two… three…</q> becomes a numbered list</span></li>
+        <li><b>Learns your words</b><span>Fix a misheard name once and it's spelled right from then on</span></li>
+        <li><b>Hey Jarvis</b><span><q>Open Spotify</q>, <q>volume 30</q>, <q>close everything</q>: offline commands, no chat window</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="more" aria-labelledby="app">
+    <div class="wrap">
+      <h2 id="app">The real app</h2>
+      <figure class="shot">
+        <img src="img/settings-general.png" width="901" height="751" loading="lazy" decoding="async" alt="LocalFlow settings, General page: hold-to-talk and recent-transcripts hotkeys, the Hey Jarvis wake word, and text cleanup switches.">
+        <figcaption>Settings, General page: hotkeys, the wake word and text cleanup</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="more built" aria-labelledby="why">
+    <div class="wrap">
+      <h2 id="why">Why it exists</h2>
+      <p>Wispr Flow showed how good dictation can feel, but it sends audio to the cloud and the free tier stops at 2,000 words a week. The question became: <strong>what's the best dictation I can get from a 2019 laptop with a 3 GB GPU, and which parts of a polished product matter most when you can't have all of them?</strong></p>
+      <a class="link" href="https://github.com/Adarsh1313/local-flow#why-i-built-this">Read the build notes and results</a>
+    </div>
+  </section>
+  <section class="more run" aria-labelledby="run">
+    <div class="wrap">
+      <h2 id="run">Run it</h2>
+      <div class="cols">
+        <pre class="card"><code>git clone https://github.com/Adarsh1313/local-flow.git
+cd local-flow\localflow
+setup.bat
+run.bat</code></pre>
+        <div>
+          <ul class="facts">
+            <li><b>Windows 10 or 11</b> with Python 3.12. No Mac or Linux version</li>
+            <li><b>One download, at setup:</b> packages and a 650 MB speech model. After that, no network at all</li>
+            <li><b>No GPU needed.</b> An NVIDIA card is used if you have one</li>
+            <li><b>Free, MIT licence.</b> No account, no word limit</li>
+          </ul>
+          <a class="cta" href="https://github.com/Adarsh1313/local-flow#run-it">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+            Get it on GitHub
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap"><span>LocalFlow · built by Adarsh</span><span>This page makes no requests to anyone else</span></div></footer>
+
+<script>
+(() => {
+  const SAID = "um so can we move the review to thursday at three thirty uh I'll send the deck tonight";
+  const OUT = "So can we move the review to Thursday at 3:30? I'll send the deck tonight.";
+  const demo = document.querySelector('.demo');
+  const css = getComputedStyle(document.documentElement);
+  const ms = n => parseFloat(css.getPropertyValue(n));
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const wave = demo.querySelector('.wave');
+  const bars = Array.from({ length: 24 }, () => wave.appendChild(document.createElement('i')));
+  const said = demo.querySelector('.said');
+  const words = SAID.split(' ').map(w => {
+    const s = document.createElement('span'); s.className = 'w'; s.textContent = w + ' '; said.appendChild(s); return s;
+  });
+  const txt = demo.querySelector('.txt');
+  const meta = demo.querySelector('.meta');
+  let timers = [], raf = 0;
+  const at = (t, f) => timers.push(setTimeout(f, t));
+  const set = s => { demo.dataset.state = s; };
+
+  function stop() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); }
+  function end() {
+    stop(); set('done'); words.forEach(w => w.classList.add('on'));
+    txt.textContent = OUT; meta.textContent = 'Pasted · nothing sent';
+  }
+  function play() {
+    stop(); set('idle'); txt.textContent = ''; meta.textContent = '';
+    words.forEach(w => w.classList.remove('on'));
+    if (still.matches) return end();
+    const speak = ms('--duration-speak'), paste = ms('--duration-paste');
+    at(400, () => {
+      set('rec');
+      const t0 = performance.now();
+      (function tick(now) {
+        const k = (now - t0) / speak;
+        words.forEach((w, i) => w.classList.toggle('on', i / words.length < k));
+        bars.forEach((b, i) => { b.style.transform = `scaleY(${.2 + .8 * Math.abs(Math.sin(now / 90 + i * 1.7) * Math.sin(now / 230 + i))})`; });
+        if (k < 1) raf = requestAnimationFrame(tick);
+      })(t0);
+    });
+    at(400 + speak, () => { cancelAnimationFrame(raf); set('paste'); });
+    at(400 + speak + paste, end);
+  }
+  demo.querySelector('.replay').addEventListener('click', play);
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); play(); } }, { threshold: .4 }).observe(demo);
+})();
+</script>
+</body>
+</html>

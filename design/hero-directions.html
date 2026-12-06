@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalFlow: two hero directions</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--color-nav); color: var(--color-text); font: var(--weight-regular) var(--text-lead)/var(--leading-body) var(--font-web-body); }
+  .label { max-width: var(--page-max); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-3); color: var(--color-text-muted); font-size: var(--text-body); }
+  .label b { color: var(--color-text); font-weight: var(--weight-semibold); }
+  .hero { background: var(--color-bg); border-block: var(--border-hair) solid var(--color-divider); }
+  .wrap { max-width: var(--page-max); margin: 0 auto; padding: var(--space-16) var(--space-6); }
+  h1 { font: var(--weight-semibold) var(--text-display)/var(--leading-display) var(--font-web-display); letter-spacing: var(--tracking-display); text-wrap: balance; }
+  .lead { color: var(--color-text-muted); max-width: var(--measure); margin-top: var(--space-5); }
+  .lead strong { color: var(--color-text); font-weight: var(--weight-regular); }
+  .cta { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-8); padding: var(--space-3) var(--space-5); border-radius: var(--radius-control); background: var(--color-select); color: var(--color-select-contrast); font: var(--weight-semibold) var(--text-body)/1 var(--font-web-body); text-decoration: none; transition: background var(--duration-hover) var(--ease-colour); }
+  .cta:hover { background: var(--color-select-hover); }
+  :focus-visible { outline: var(--focus-ring) solid var(--color-focus); outline-offset: var(--focus-ring); }
+
+  /* ---- shared demo parts ---- */
+  .key { display: inline-flex; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); background: var(--color-control); color: var(--color-text-dim); font-size: var(--text-caption); border: var(--border-hair) solid var(--color-border); transition: background var(--duration-hover) var(--ease-colour), color var(--duration-hover) var(--ease-colour); }
+  .demo[data-state="rec"] .key { background: var(--color-select); color: var(--color-select-contrast); border-color: var(--color-select); }
+  .pill { height: var(--pill-height); width: var(--pill-idle-width); border-radius: var(--radius-capsule); background: var(--color-surface); border: var(--border-hair) solid var(--color-border); box-shadow: var(--shadow-float); display: flex; align-items: center; justify-content: center; gap: var(--space-3); overflow: hidden; transition: width var(--duration-enter) var(--ease-out); }
+  .demo:not([data-state="idle"]) .pill { width: var(--pill-width); }
+  .pill .dot { width: var(--dot-size); height: var(--dot-size); border-radius: var(--radius-capsule); background: var(--color-recording); flex: none; }
+  .pill .wave { display: flex; align-items: center; gap: var(--space-1); height: var(--wave-height); }
+  .pill .wave i { width: var(--wave-bar); height: var(--wave-height); background: var(--color-text); border-radius: var(--radius-capsule); transform: scaleY(.25); transition: transform var(--duration-hover) var(--ease-out); }
+  .pill .dots { display: none; gap: var(--space-1); }
+  .pill .dots i { width: var(--dot-size); height: var(--dot-size); border-radius: var(--radius-capsule); background: var(--color-text-dim); }
+  .demo[data-state="idle"] .dot, .demo[data-state="idle"] .wave, .demo[data-state="paste"] .dot, .demo[data-state="paste"] .wave, .demo[data-state="done"] .dot, .demo[data-state="done"] .wave { display: none; }
+  .demo[data-state="paste"] .dots { display: flex; }
+  .demo[data-state="done"] .pill { width: var(--pill-idle-width); }
+  .said { color: var(--color-text-muted); min-height: calc(var(--text-body) * 3); font-size: var(--text-body); }
+  .said span { opacity: .35; transition: opacity var(--duration-hover) var(--ease-colour); }
+  .said span.on { opacity: 1; }
+  .out { font-size: var(--text-demo); line-height: var(--leading-body); min-height: calc(var(--text-demo) * 3); }
+  .out .txt { display: none; }
+  .demo[data-state="done"] .out .txt { display: inline; animation: land var(--duration-enter) var(--ease-out); }
+  @keyframes land { from { opacity: 0; } }
+  .caret { display: inline-block; width: var(--wave-bar); height: 1.1em; background: var(--color-accent); vertical-align: text-bottom; margin-left: var(--space-1); }
+  .replay { background: none; border: var(--border-hair) solid var(--color-border); color: var(--color-text-dim); font: inherit; font-size: var(--text-caption); padding: var(--space-1) var(--space-3); border-radius: var(--radius-control); cursor: pointer; transition: background var(--duration-hover) var(--ease-colour); }
+  .replay:hover { background: var(--color-control-hover); }
+  .meta { color: var(--color-text-muted); font-size: var(--text-caption); }
+
+  /* ---- A: In your app ---- */
+  .a .wrap { display: grid; grid-template-columns: 1fr 1.05fr; gap: var(--space-12); align-items: center; }
+  .a .window { background: var(--color-surface); border-radius: var(--radius-card); border-top: var(--border-hair) solid var(--color-edge); overflow: hidden; }
+  .a .bar { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: var(--border-hair) solid var(--color-divider); font-size: var(--text-caption); color: var(--color-text-muted); }
+  .a .bar b { color: var(--color-text-dim); font-weight: var(--weight-regular); }
+  .a .body { padding: var(--space-5); }
+  .a .stage { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) 0 var(--space-5); border-top: var(--border-hair) solid var(--color-divider); background: var(--color-nav); }
+  .a .row { display: flex; gap: var(--space-3); align-items: center; }
+  .a .said { padding: 0 var(--space-5) var(--space-4); }
+
+  /* ---- B: The pill ---- */
+  .b .wrap { text-align: left; }
+  .b .top { display: flex; justify-content: space-between; align-items: end; gap: var(--space-8); flex-wrap: wrap; }
+  .b .top .lead { margin-top: 0; }
+  .b .demo { margin-top: var(--space-16); display: grid; gap: var(--space-8); justify-items: center; }
+  .b .out { font: var(--weight-semibold) clamp(24px, 18px + 1.6vw, 36px)/1.25 var(--font-web-display); text-align: center; max-width: 22ch; min-height: 2.6em; }
+  .b .said { text-align: center; max-width: var(--measure); }
+  .b .row { display: flex; gap: var(--space-3); align-items: center; }
+
+  @media (max-width: 760px) {
+    .a .wrap { grid-template-columns: 1fr; }
+    .wrap { padding: var(--space-10) var(--space-5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<p class="label"><b>A · In your app.</b> Headline left, a real email draft right. You watch the key go down, the pill record, and the sentence land in the draft. Context first: "this works where you already type".</p>
+<section class="hero a">
+  <div class="wrap">
+    <div>
+      <h1>Talk. It types. Nothing leaves your laptop.</h1>
+      <p class="lead">Hold <strong>Right Ctrl</strong>, speak, let go: clean, punctuated text lands wherever your cursor is. Offline and free, on a 2019 budget laptop.</p>
+      <a class="cta" href="https://github.com/Adarsh1313/local-flow">Get it on GitHub</a>
+    </div>
+    <div class="demo window" data-state="idle">
+      <div class="bar"><span>To <b>Priya</b></span><span>Subject <b>Design review</b></span></div>
+      <div class="body"><p class="out"><span class="txt"></span><span class="caret"></span></p></div>
+      <p class="said" aria-hidden="true"></p>
+      <div class="stage">
+        <div class="pill"><span class="dot"></span><span class="wave"></span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="row"><span class="key">Right Ctrl</span><button class="replay" type="button">Play again</button><span class="meta"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<p class="label"><b>B · The pill.</b> Headline and value prop on one band; below it the pill alone, display-size. What you say fills in muted, then the cleaned sentence lands in big type. Product as object: "this is the whole interface".</p>
+<section class="hero b">
+  <div class="wrap">
+    <div class="top">
+      <h1>Dictation that never<br>leaves your laptop.</h1>
+      <div>
+        <p class="lead">Hold <strong>Right Ctrl</strong>, speak, let go: clean, punctuated text lands wherever your cursor is. Offline and free.</p>
+        <a class="cta" href="https://github.com/Adarsh1313/local-flow">Get it on GitHub</a>
+      </div>
+    </div>
+    <div class="demo" data-state="idle">
+      <p class="said" aria-hidden="true"></p>
+      <div class="pill"><span class="dot"></span><span class="wave"></span><span class="dots"><i></i><i></i><i></i></span></div>
+      <p class="out"><span class="txt"></span><span class="caret"></span></p>
+      <div class="row"><span class="key">Right Ctrl</span><button class="replay" type="button">Play again</button><span class="meta"></span></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const SAID = "um so can we move the review to thursday at three uh I'll send the deck tonight";
+const OUT = "So can we move the review to Thursday at three? I'll send the deck tonight.";
+const css = getComputedStyle(document.documentElement);
+const ms = n => parseFloat(css.getPropertyValue(n));
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+document.querySelectorAll('.demo').forEach(demo => {
+  const wave = demo.querySelector('.wave');
+  const bars = Array.from({ length: 24 }, () => wave.appendChild(document.createElement('i')));
+  const said = demo.querySelector('.said');
+  const words = SAID.split(' ').map(w => { const s = document.createElement('span'); s.textContent = w + ' '; said.appendChild(s); return s; });
+  demo.querySelector('.txt').textContent = OUT;
+  const meta = demo.querySelector('.meta');
+  let timers = [], raf;
+  const at = (t, f) => timers.push(setTimeout(f, t));
+  const set = s => demo.dataset.state = s;
+
+  function stop() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); }
+  function end() { stop(); set('done'); words.forEach(w => w.classList.add('on')); meta.textContent = 'Pasted in 1.2 s · nothing sent'; }
+  function play() {
+    stop(); set('idle'); meta.textContent = ''; words.forEach(w => w.classList.remove('on'));
+    if (still) return end();
+    const speak = ms('--duration-speak'), paste = ms('--duration-paste');
+    at(500, () => {
+      set('rec'); const t0 = performance.now();
+      (function tick(now) {
+        const k = (now - t0) / speak;
+        words.forEach((w, i) => w.classList.toggle('on', i / words.length < k));
+        bars.forEach((b, i) => b.style.transform = `scaleY(${.2 + .8 * Math.abs(Math.sin(now / 90 + i * 1.7) * Math.sin(now / 230 + i))})`);
+        if (k < 1) raf = requestAnimationFrame(tick);
+      })(t0);
+    });
+    at(500 + speak, () => { cancelAnimationFrame(raf); set('paste'); });
+    at(500 + speak + paste, end);
+  }
+  demo.querySelector('.replay').addEventListener('click', play);
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { play(); o.disconnect(); } }, { threshold: .5 }).observe(demo);
+});
+</script>
+</body>
+</html>

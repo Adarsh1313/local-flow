@@ -37,5 +37,17 @@ Or import the repo in Vercel with Root Directory `site`, framework "Other".
 - [x] Brief, landing tokens, two hero directions (A picked)
 - [x] Slice 1: `site/` page: hero with demo, proof, what it does, screenshot, footer; token-sync test
 - [x] Slice 2: unslop review applied
-- [ ] Slice 3: checklist-design review applied; self-check (focus, motion, mobile, AA, LCP)
-- [ ] Slice 4: desktop and mobile screenshots verified; deploy step named
+- [x] Slice 3: checklist-design review applied; self-check (focus, motion, mobile, AA, LCP)
+- [x] Slice 4: desktop and mobile screenshots verified; deploy step named
+
+## Review notes (2026-12-06)
+- checklist-design (Website › Landing page): added "Run it" (objections: Windows only,
+  650 MB one-time download, no GPU needed) and a repeated CTA. Social proof stays as
+  measured numbers; there are no users or reviews to cite.
+- unslop: light polish only (trailing periods, section title, tabular figures).
+- Kept on purpose: the pill animates `width` (one 40 px element, once, as in the app).
+- Self-check: LCP 0.9 s (h1) at 1280×800 and at 390×844 with slow 4G + 4× CPU; no
+  horizontal overflow at 390; reduced motion shows the end state; focus ring is white
+  2 px on every link and button; text roles pass AA (muted 6:1 on surface).
+- Follow-up: docs/screenshots/settings-*.png predate Graphite Capsule (blue switches,
+  side-tab selection). Retake them, then swap site/img/settings-general.png.

@@ -66,8 +66,9 @@
   .demo[data-state="rec"] .dot, .demo[data-state="rec"] .wave, .demo[data-state="paste"] .dots { display: flex; }
   .controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3); min-height: var(--space-8); }
   .key { padding: var(--space-1) var(--space-3); border-radius: var(--radius-chip); background: var(--color-control); border: var(--border-hair) solid var(--color-border); color: var(--color-text-dim); font-size: var(--text-caption); line-height: var(--leading-body); transition: background-color var(--duration-hover) var(--ease-colour), color var(--duration-hover) var(--ease-colour); }
+  .key { box-shadow: inset 0 calc(-1 * var(--wave-bar)) 0 var(--color-border); }
   .demo[data-state="rec"] .key { background: var(--color-select); border-color: var(--color-select); color: var(--color-select-contrast); }
-  .replay { padding: var(--space-1) var(--space-3); border-radius: var(--radius-control); background: var(--color-control); border: var(--border-hair) solid var(--color-border); color: var(--color-text); font: inherit; font-size: var(--text-caption); line-height: var(--leading-body); cursor: pointer; transition: background-color var(--duration-hover) var(--ease-colour), transform var(--duration-hover) var(--ease-out); }
+  .replay { padding: var(--space-1) var(--space-3); border-radius: var(--radius-control); background: transparent; border: var(--border-hair) solid var(--color-border); color: var(--color-text); font: inherit; font-size: var(--text-caption); line-height: var(--leading-body); cursor: pointer; transition: background-color var(--duration-hover) var(--ease-colour), transform var(--duration-hover) var(--ease-out); }
   .replay:hover { background: var(--color-control-hover); }
   .replay:active { transform: scale(var(--scale-press)); background: var(--color-control-active); }
   .meta { color: var(--color-text-muted); font-size: var(--text-caption); }
@@ -96,7 +97,7 @@
   .rows q { color: var(--color-text-dim); }
 
   /* Real app */
-  .shot { margin-top: var(--space-8); display: grid; grid-template-columns: auto 1fr; gap: var(--space-8); align-items: end; }
+  .shot { margin-top: var(--space-8); display: grid; gap: var(--space-4); }
   .shot img { display: block; width: 100%; max-width: var(--shot-max); height: auto; border-radius: var(--radius-window); box-shadow: var(--shadow-float); }
   .shot figcaption { color: var(--color-text-muted); font-size: var(--text-body); max-width: var(--caption-measure); }
 
@@ -106,13 +107,20 @@
   .link { display: inline-block; margin-top: var(--space-6); color: var(--color-text); font-size: var(--text-body); text-decoration: underline; text-decoration-color: var(--color-text-disabled); text-underline-offset: var(--space-1); transition: text-decoration-color var(--duration-hover) var(--ease-colour); }
   .link:hover { text-decoration-color: var(--color-text); }
 
+  /* Run it */
+  .run .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); margin-top: var(--space-8); align-items: start; }
+  pre { padding: var(--space-5) var(--space-6); overflow-x: auto; font: var(--text-body)/var(--leading-body) var(--font-web-mono); color: var(--color-text-dim); }
+  .facts { list-style: none; padding: 0; display: grid; gap: var(--space-3); font-size: var(--text-body); color: var(--color-text-muted); }
+  .facts b { color: var(--color-text); font-weight: var(--weight-regular); }
+  .run .cta { margin-top: var(--space-6); }
+
   footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-8) var(--space-10); color: var(--color-text-muted); font-size: var(--text-caption); }
   footer .wrap::before { content: ""; flex-basis: 100%; height: var(--border-hair); margin-bottom: var(--space-5); background: linear-gradient(90deg, var(--color-divider), transparent); }
 
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns: 1fr; gap: var(--space-8); padding-block: var(--space-4) var(--space-12); }
     .stats { grid-template-columns: repeat(2, 1fr); }
-    .shot { grid-template-columns: 1fr; }
+    .run .cols { grid-template-columns: 1fr; gap: var(--space-8); }
   }
   @media (max-width: 560px) {
     .wrap { padding-inline: var(--space-5); }
@@ -141,7 +149,7 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
           Get it on GitHub
         </a>
-        <p class="note">Windows 11 · MIT licence · Python, runs on the CPU</p>
+        <p class="note">Windows 10 and 11 · MIT licence · runs on the CPU</p>
       </div>
 
       <figure class="demo card" data-state="idle" aria-labelledby="demo-cap">
@@ -189,8 +197,8 @@
     <div class="wrap">
       <h2 id="app">The real app</h2>
       <figure class="shot">
-        <img src="img/settings-general.png" width="901" height="751" loading="lazy" decoding="async" alt="LocalFlow settings, General page: a dark sidebar with a white selected capsule, and setting cards with switches.">
-        <figcaption>Settings, General page. Graphite, and white means on: switches, the selected item, the one primary button</figcaption>
+        <img src="img/settings-general.png" width="901" height="751" loading="lazy" decoding="async" alt="LocalFlow settings, General page: hold-to-talk and recent-transcripts hotkeys, the Hey Jarvis wake word, and text cleanup switches.">
+        <figcaption>Settings, General page: hotkeys, the wake word and text cleanup</figcaption>
       </figure>
     </div>
   </section>
@@ -200,6 +208,29 @@
       <h2 id="why">Why it exists</h2>
       <p>Wispr Flow showed how good dictation can feel, but it sends audio to the cloud and the free tier stops at 2,000 words a week. The question became: <strong>what's the best dictation I can get from a 2019 laptop with a 3 GB GPU, and which parts of a polished product matter most when you can't have all of them?</strong></p>
       <a class="link" href="https://github.com/Adarsh1313/local-flow#why-i-built-this">Read the build notes and results</a>
+    </div>
+  </section>
+  <section class="more run" aria-labelledby="run">
+    <div class="wrap">
+      <h2 id="run">Run it</h2>
+      <div class="cols">
+        <pre class="card"><code>git clone https://github.com/Adarsh1313/local-flow.git
+cd local-flow\localflow
+setup.bat
+run.bat</code></pre>
+        <div>
+          <ul class="facts">
+            <li><b>Windows 10 or 11</b> with Python 3.12. No Mac or Linux version</li>
+            <li><b>One download, at setup:</b> packages and a 650 MB speech model. After that, no network at all</li>
+            <li><b>No GPU needed.</b> An NVIDIA card is used if you have one</li>
+            <li><b>Free, MIT licence.</b> No account, no word limit</li>
+          </ul>
+          <a class="cta" href="https://github.com/Adarsh1313/local-flow#run-it">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+            Get it on GitHub
+          </a>
+        </div>
+      </div>
     </div>
   </section>
 </main>

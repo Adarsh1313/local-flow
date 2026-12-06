@@ -79,7 +79,7 @@
 
   /* Proof: stats-corner style */
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-8); padding-block: var(--space-10); }
-  .stat b { display: block; font: var(--weight-semibold) var(--text-number)/var(--leading-display) var(--font-web-display); letter-spacing: var(--tracking-display); }
+  .stat b { display: block; font-variant-numeric: tabular-nums; font: var(--weight-semibold) var(--text-number)/var(--leading-display) var(--font-web-display); letter-spacing: var(--tracking-display); }
   .stat span { display: block; margin-top: var(--space-2); color: var(--color-text-muted); font-size: var(--text-body); max-width: var(--stat-measure); }
   .stat::after { content: ""; display: block; width: var(--space-8); height: var(--wave-bar); margin-top: var(--space-4); border-radius: var(--radius-capsule); background: var(--bar); }
   .stat:nth-child(1) { --bar: var(--color-stat-1); }
@@ -172,15 +172,15 @@
 
   <section class="more" aria-labelledby="does">
     <div class="wrap">
-      <h2 id="does">Built for how people actually talk</h2>
-      <p class="sub">Speech recognition runs on your machine. The cleanup that makes it readable runs right after.</p>
+      <h2 id="does">What happens after you let go</h2>
+      <p class="sub">Speech recognition runs on your machine. The cleanup that makes it readable runs before the paste.</p>
       <ul class="rows card">
-        <li><b>Hold to talk</b><span>Hold Right Ctrl, speak, release. Pasted into any app.</span></li>
-        <li><b>Clean text</b><span>Punctuation and casing added, “um” and “uh” dropped, pauses don't break sentences.</span></li>
-        <li><b>Numbers as digits</b><span><q>at three thirty</q> becomes 3:30, <q>twenty dollars</q> becomes $20.</span></li>
-        <li><b>Spoken lists</b><span><q>One… two… three…</q> becomes a numbered list.</span></li>
-        <li><b>Learns your words</b><span>Fix a misheard name once and it's spelled right from then on.</span></li>
-        <li><b>Hey Jarvis</b><span><q>Open Spotify</q>, <q>volume 30</q>, <q>close everything</q>: offline commands, no chat window.</span></li>
+        <li><b>Hold to talk</b><span>Hold Right Ctrl, speak, release. Pasted into any app</span></li>
+        <li><b>Clean text</b><span>Punctuation and casing added, “um” and “uh” dropped, pauses don't break sentences</span></li>
+        <li><b>Numbers as digits</b><span><q>at three thirty</q> becomes 3:30, <q>twenty dollars</q> becomes $20</span></li>
+        <li><b>Spoken lists</b><span><q>One… two… three…</q> becomes a numbered list</span></li>
+        <li><b>Learns your words</b><span>Fix a misheard name once and it's spelled right from then on</span></li>
+        <li><b>Hey Jarvis</b><span><q>Open Spotify</q>, <q>volume 30</q>, <q>close everything</q>: offline commands, no chat window</span></li>
       </ul>
     </div>
   </section>
@@ -190,7 +190,7 @@
       <h2 id="app">The real app</h2>
       <figure class="shot">
         <img src="img/settings-general.png" width="901" height="751" loading="lazy" decoding="async" alt="LocalFlow settings, General page: a dark sidebar with a white selected capsule, and setting cards with switches.">
-        <figcaption>Settings, General page. Graphite, and white means on: switches, the selected item, the one primary button.</figcaption>
+        <figcaption>Settings, General page. Graphite, and white means on: switches, the selected item, the one primary button</figcaption>
       </figure>
     </div>
   </section>
@@ -204,7 +204,7 @@
   </section>
 </main>
 
-<footer><div class="wrap"><span>LocalFlow · built by Adarsh</span><span>This page makes no requests to anyone else.</span></div></footer>
+<footer><div class="wrap"><span>LocalFlow · built by Adarsh</span><span>This page makes no requests to anyone else</span></div></footer>
 
 <script>
 (() => {

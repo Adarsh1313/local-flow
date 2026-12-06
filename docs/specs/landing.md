@@ -36,6 +36,6 @@ Or import the repo in Vercel with Root Directory `site`, framework "Other".
 ## Progress
 - [x] Brief, landing tokens, two hero directions (A picked)
 - [x] Slice 1: `site/` page: hero with demo, proof, what it does, screenshot, footer; token-sync test
-- [ ] Slice 2: unslop review applied
+- [x] Slice 2: unslop review applied
 - [ ] Slice 3: checklist-design review applied; self-check (focus, motion, mobile, AA, LCP)
 - [ ] Slice 4: desktop and mobile screenshots verified; deploy step named

@@ -90,3 +90,36 @@
   --pill-inset: 4px;         /* gap between the pill and the bottom of its window */
   --opacity-float: .97;      /* the pill and the command card */
 }
+
+/* ---------------------------------------------------------------------------
+   Landing page only (the loud end). Not used by the app, so not mirrored in
+   localflow.py. Web fonts are never loaded: Segoe on Windows, system sans elsewhere.
+   --------------------------------------------------------------------------- */
+:root {
+  --font-web-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-web-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-web-mono: "Cascadia Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --text-display: clamp(40px, 26px + 3.6vw, 72px);  /* hero headline */
+  --text-lead: 18px;          /* value prop under the headline */
+  --text-demo: 20px;          /* text pasted into the demo field */
+  --text-number: 32px;        /* proof numbers under the hero */
+  --leading-display: 1.04;
+  --leading-body: 1.5;
+  --tracking-display: -0.02em; /* tight display type; never letter-spaced caps */
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --measure: 34rem;           /* longest line of body copy */
+  --page-max: 1120px;         /* content width */
+  --pill-width: 248px;        /* the recording pill, as in docs/screenshots */
+  --pill-idle-width: 72px;    /* the pill at rest */
+  --wave-bar: 2px;            /* one waveform bar */
+  --wave-height: 22px;        /* tallest waveform bar */
+  --dot-size: 8px;            /* recording dot and the three "pasting" dots */
+  --border-hair: 1px;         /* lit edges, dividers, outlines */
+  --focus-ring: 2px;          /* keyboard focus ring width */
+  --duration-speak: 2800ms;   /* demo: how long the voice is held */
+  --duration-paste: 600ms;    /* demo: three dots before the text lands */
+}

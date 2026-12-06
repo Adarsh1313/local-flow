@@ -1,0 +1,41 @@
+# Spec: LocalFlow landing page
+
+Status: in progress · Branch: `landing` (from `project-setup`) · Date: 2026-12-06
+Read first: design/brief.md (job, journeys, constraints), design/DESIGN.md, design/tokens.css
+(the "Landing page only" block), design/hero-directions.html (direction A, chosen).
+
+## Problem
+The resume links LocalFlow's GitHub repo. A recruiter gets a README, not proof. The page
+must persuade in ~10 s and show dictation working.
+
+## Decisions
+- **Hero: direction A, "In your app".** Headline and value prop left; right, an email draft
+  where the demo runs: Right Ctrl key goes white, the pill records (red dot, waveform),
+  the spoken words fill in muted (fillers included), three dots, then the cleaned
+  sentence lands in the draft. Plays once when visible, then stops; "Play again" replays.
+- **Demo is animated real UI, not a clip.** No video, so nothing heavy to lazy-load. If a
+  recorded clip is added later: it loads on click, its poster has `loading="lazy"`.
+- **One CTA:** "Get it on GitHub" (no installer release exists).
+- **Home:** `site/` — static `index.html`, no build step. `site/tokens.css` is a copy of
+  `design/tokens.css`; a pytest test fails if they differ. Vercel project root = `site`.
+- **No third-party requests, no web fonts, no analytics** (the promise is "nothing leaves").
+- Below the hero: proof numbers (stats-corner style), what it does (one card, divided
+  rows, not an icon grid), a real Settings screenshot (lazy), how it was built (link to
+  README), footer. Section entrances do not animate.
+
+## Done when
+- First viewport (1280×800 and 390×844): headline, value prop, demo, CTA all visible.
+- Every value from a token; visible focus; reduced motion shows the end state; AA contrast;
+  LCP < 2.5 s (text LCP, ~0 blocking requests beyond tokens.css).
+- unslop and checklist-design run, findings fixed or noted.
+
+## Deploy (owner, when ready)
+`vercel --cwd site` (first run links a new project), then `vercel --cwd site --prod`.
+Or import the repo in Vercel with Root Directory `site`, framework "Other".
+
+## Progress
+- [x] Brief, landing tokens, two hero directions (A picked)
+- [x] Slice 1: `site/` page: hero with demo, proof, what it does, screenshot, footer; token-sync test
+- [ ] Slice 2: unslop review applied
+- [ ] Slice 3: checklist-design review applied; self-check (focus, motion, mobile, AA, LCP)
+- [ ] Slice 4: desktop and mobile screenshots verified; deploy step named

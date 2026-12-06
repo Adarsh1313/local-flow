@@ -113,6 +113,12 @@
   --space-24: 96px;
   --measure: 34rem;           /* longest line of body copy */
   --page-max: 1120px;         /* content width */
+  --label-column: 14rem;     /* title column in the feature rows */
+  --stat-measure: 24ch;      /* longest line of a stat label */
+  --caption-measure: 28ch;   /* longest line of a figure caption */
+  --shot-max: 901px;         /* screenshots are never upscaled past their pixels */
+  --opacity-unsaid: .3;      /* demo words not yet spoken */
+  --scale-press: .97;        /* buttons on press */
   --pill-width: 248px;        /* the recording pill, as in docs/screenshots */
   --pill-idle-width: 72px;    /* the pill at rest */
   --wave-bar: 2px;            /* one waveform bar */

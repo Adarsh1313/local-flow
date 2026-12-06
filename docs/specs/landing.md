@@ -51,3 +51,10 @@ Or import the repo in Vercel with Root Directory `site`, framework "Other".
   2 px on every link and button; text roles pass AA (muted 6:1 on surface).
 - Follow-up: docs/screenshots/settings-*.png predate Graphite Capsule (blue switches,
   side-tab selection). Retake them, then swap site/img/settings-general.png.
+
+## Deployed (2026-12-06)
+Live: https://localflow-sigma.vercel.app (Vercel project adarsh1313s-projects/localflow,
+linked from `site/`; redeploy with `vercel deploy --prod --cwd site`). CLI deploy, not
+Git-connected: pushing the branch does not redeploy.
+Live LCP (h1): 0.5 s desktop; 1.4–2.9 s on emulated slow 4G + 4× CPU, the 2.9 s on a cold
+first load. Inlining tokens.css would remove one render-blocking round trip.

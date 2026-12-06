@@ -16,8 +16,9 @@ must persuade in ~10 s and show dictation working.
 - **Demo is animated real UI, not a clip.** No video, so nothing heavy to lazy-load. If a
   recorded clip is added later: it loads on click, its poster has `loading="lazy"`.
 - **One CTA:** "Get it on GitHub" (no installer release exists).
-- **Home:** `site/` — static `index.html`, no build step. `site/tokens.css` is a copy of
-  `design/tokens.css`; a pytest test fails if they differ. Vercel project root = `site`.
+- **Home:** `site/` — static `index.html`, no build step. `design/tokens.css` is inlined in
+  its `<style id="tokens">` block (no render-blocking request); a pytest test fails if they
+  differ. Vercel project root = `site`.
 - **No third-party requests, no web fonts, no analytics** (the promise is "nothing leaves").
 - Below the hero: proof numbers (stats-corner style), what it does (one card, divided
   rows, not an icon grid), a real Settings screenshot (lazy), how it was built (link to
@@ -57,4 +58,5 @@ Live: https://localflow-sigma.vercel.app (Vercel project adarsh1313s-projects/lo
 linked from `site/`; redeploy with `vercel deploy --prod --cwd site`). CLI deploy, not
 Git-connected: pushing the branch does not redeploy.
 Live LCP (h1): 0.5 s desktop; 1.4–2.9 s on emulated slow 4G + 4× CPU, the 2.9 s on a cold
-first load. Inlining tokens.css would remove one render-blocking round trip.
+first load. Then tokens.css was inlined: cold-load LCP (fresh profile, 5 runs) 1.95–2.33 s
+on slow 4G + 4× CPU at 390×844; 1.4 s cold desktop unthrottled.
